@@ -14,6 +14,7 @@ accessed: {{YYYY-MM-DD}} # web sources only; omit for papers
 tags:
   - research/{{slug}}
   - source/{{source_type}}
+# confidence scale: see CONVENTIONS.md §Confidence
 confidence: {{high|medium|low}}
 ---
 
@@ -27,16 +28,18 @@ confidence: {{high|medium|low}}
 
 ## Findings
 
+<!-- State each finding in the source's terms, with a locator. -->
+
 - {{Finding.}} — {{locator, e.g. p. 4, section 3.2, 12:31}}.
 - {{Finding.}} — {{locator}}.
 
 ## Method and scope
 
-{{What the source studied, in what setting, with what data or sample. Keep it short; this is not the abstract.}}
+{{What the source studied, in what setting, with what data or sample. Keep it short; the full abstract stays in the source.}}
 
 ## Limits and disagreements
 
-- {{What the source does not show, or where it conflicts with another source.}}
+- {{Where the source's evidence stops, or where it conflicts with another source.}}
 
 ## Concepts
 

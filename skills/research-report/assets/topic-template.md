@@ -11,11 +11,11 @@ tags:
 
 **Parent:** [[{{parent-slug}}|{{Parent Name}}]]
 
-{{One-sentence scope: the part of the question this topic owns and why it exists.}}
+{{One-sentence scope: the theme in the findings this topic groups, and why those concepts belong together.}}
 
 ## What this covers
 
-{{A short synthesis of the topic. A few sentences, not a link list.}}
+{{A 2–4 sentence synthesis that makes a claim, not a link list.}}
 
 ## Core concepts
 

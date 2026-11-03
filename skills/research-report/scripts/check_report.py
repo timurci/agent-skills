@@ -502,6 +502,8 @@ def check_report(report: Report) -> None:
         report.warn("REPORT.md: frontmatter should have 'type: report'")
     if "title" not in frontmatter:
         report.warn("REPORT.md: frontmatter is missing 'title'")
+    if "date" not in frontmatter:
+        report.warn("REPORT.md: frontmatter is missing 'date'")
 
     stripped = strip_fenced(text)
     concepts_dir = report.root / "vault" / "concepts"
@@ -530,7 +532,13 @@ def check_report(report: Report) -> None:
                 f"REPORT.md:{line_of(stripped, pos)}: broken link '{dest}'"
             )
 
-    for heading in ("TL;DR", "The question", "Where the evidence is thin", "Sources"):
+    for heading in (
+        "TL;DR",
+        "The question",
+        "What the evidence says",
+        "Where the evidence is thin",
+        "Sources",
+    ):
         if section_text(stripped, heading) is None:
             report.warn(f"REPORT.md: no '## {heading}' section")
 
@@ -674,6 +682,11 @@ def check_reachability(report: Report) -> None:
     ]
     if not home_topic_targets:
         report.warn("vault/Home.md: links to no top-level topic")
+    elif len(home_topic_targets) == 1:
+        report.warn(
+            "vault/Home.md: only one top-level topic; check the vault is shaped "
+            "by the findings, not by the question"
+        )
     if home_source_targets:
         report.warn(
             "vault/Home.md: links directly to source notes; "
@@ -730,6 +743,17 @@ def check_reachability(report: Report) -> None:
                 and parent_target(report.frontmatter[target].get("parent", "")) == stem
                 for target in targets
             )
+            child_count = sum(
+                1
+                for other, other_path in report.notes.items()
+                if concepts_dir in other_path.parents
+                and parent_target(report.frontmatter[other].get("parent", "")) == stem
+            )
+            if child_count > 8:
+                report.warn(
+                    f"{report.rel(path)}: topic has {child_count} child concepts; "
+                    "consider splitting into subtopics"
+                )
             if not targets:
                 report.warn(f"{report.rel(path)}: topic note has no wikilinks")
             elif not (child_concepts or child_topics):

@@ -1,136 +1,153 @@
 ---
 name: research-report
-description: Turn an existing Obsidian research vault into a skim-first REPORT.md with a guided reading path into the notes. Use when the user wants a navigable report from research already captured.
+description: Build an Obsidian vault (Home → topics → concepts → sources) and a short skim-first REPORT.md from research findings, so the user can jump to specific ideas instead of reading a long write-up. Use alongside or after deep research, when the user wants research captured as a navigable vault or knowledge graph.
 ---
 
 # Research report
 
-The vault is the research record. This skill turns it into a report the user can skim, then follow into the notes for depth.
+This skill turns research findings into three artifacts:
 
-- **`REPORT.md`** — the standalone skim: the answer, the argument, the uncertainty, and the reading path.
-- **`vault/`** — the input: source notes, concept notes, and topic notes wired into an abstraction ladder.
-- **`references.bib`** — the project bibliography.
+- **`vault/`** — an Obsidian vault shaped by what the sources found. The reader jumps to the exact idea or claim they want and follows it down to the evidence.
+- **`REPORT.md`** — the skim-first answer: short, standalone, written last from the vault.
+- **`references.bib`** — one BibTeX entry per source note.
 
-The report is outside the vault. It stands alone, links down into the notes, and stays out of the graph. Link it from `Home.md` with a Markdown link, not a wikilink, so the ladder stays intact.
+The skill teaches how to record research so it is easy to traverse.
 
-## Input contract
+## The principle
 
-Expect an existing vault at the project root:
+**The report is question-shaped. The vault is findings-shaped.**
+
+An agent's default is to build the vault from the research question: one topic per noun in the prompt, concepts named after the question's terms. That is a summary's structure, and the report already does that job. The vault's job is different: it should reflect how the *sources* carve up the subject, including ideas the question never mentioned, tensions between sources, and caveats about method. A reader who arrives with a different question than the original should still find their way in.
+
+## Layout
 
 ```text
 research/<project>/
-├── REPORT.md          # output
-├── references.bib     # input
-└── vault/             # input
+├── REPORT.md
+├── references.bib
+└── vault/
     ├── Home.md
     ├── sources/<citekey>.md
     ├── concepts/<concept-slug>.md
     └── topics/<topic-slug>.md
 ```
 
-The vault is **research-scoped**: it can hold more sources and concepts than the report uses. The report selects a subset. The vault is the research record, not the report's appendix.
-
-The vault follows [`references/CONVENTIONS.md`](references/CONVENTIONS.md) and the vault format templates in `assets/` (`source-note-template.md`, `concept-note-template.md`, `topic-template.md`, `home-template.md`): keyed source notes, one BibTeX entry per source, a parent/child hierarchy, and resolvable links. If the vault is missing or thin, read what exists and report the gap; repair only the minimum needed for the report's links and citations. Do not research, write source notes from scratch, or invent metadata.
+The folder names are fixed; the note names follow the findings. The steps below point to the [`CONVENTIONS.md`](references/CONVENTIONS.md) section and template they need.
 
 ## The abstraction ladder
 
-The vault is an **abstraction ladder**. Source notes are the bottom rung: the most detailed, closest to the paper. Concept notes sit above them: the mechanism and the evidence. Topic notes sit above concepts: the synthesis. `Home.md` is the top: a portal to the report and the top-level topics. Parent edges go up; child links go down; cross-links go in `Related`.
+Source notes are the bottom rung, closest to the paper. Concept notes sit above them: an idea, mechanism or finding, with its evidence. Topic notes sit above concepts: a theme, with a short synthesis. `Home.md` is the portal. A source can inform several concepts; the concept and topic chain is a tree. The edges and link directions are in `CONVENTIONS.md` §Hierarchy.
 
-A source may inform several concepts, so the source level is many-to-many; the concept/topic parent chain is a tree. The checker verifies the parent chain and reachability.
+## When this runs
 
-The report is outside the ladder: a horizontal skim, generated after the research is written up. It is not a vault note.
+- **During research (preferred).** Write each source note and its bib entry as soon as you read the source. Step 2 happens as you go; Steps 3–4 run at checkpoints (after each research session or every 3–5 sources) and at the end.
+- **After research.** Rebuild the source notes from the research record (transcripts, saved pages, notes), then continue from Step 3. Take metadata only from the record, never from memory; mark what it does not contain.
+- **With parallel research agents.** Have them return source notes and bib entries only. One agent builds concepts and topics, because structure needs the whole picture; independent agents produce duplicate and clashing concepts.
 
 ## Workflow
 
-### 1. Read the vault and build the report ledger
+The templates carry comments with section targets. Delete those comments from every note and report you write.
 
-Read `Home.md`, the topics, the concepts, and the source notes. Build a **report ledger**: one row per source or note the report will use, with the claim it supports and its confidence. Keep the ledger as a working table in the conversation or a scratch file; it is not a deliverable.
+### 1. Set up
 
-Record the question, the intended reader, the scope, and the research cutoff. Select what the report needs; leave the rest in the vault.
+Create the layout and an empty `references.bib`. Record the research question and cutoff for the report's question section; the vault's structure comes from the findings. `Home.md` waits until Step 5, when there is something to say.
 
-**Done when** every claim the report will make has a source note or is marked as synthesis, and the selected sources are recorded.
+**Done when** the layout and empty bibliography exist, and the question and cutoff are recorded.
 
-### 2. Choose the reading path
+### 2. Capture sources
 
-Choose 3–8 **focus concepts**: the ideas the reader must understand to interpret the findings. Order them as a reading path: start with the idea that unlocks the rest, then the concepts that depend on it, then the detail that needs the most context.
+One source note per source, written when you read it, using `assets/source-note-template.md`. Before the first note, read `CONVENTIONS.md` §Citation keys, §Frontmatter, and §BibTeX mapping. Add the BibTeX entry at the same time.
 
-If the user named concepts, those are the spine; add only what is needed to understand them. Link only concepts that have a note; a term without a note stays plain text.
+- Key = filename = `key` field = BibTeX key.
+- Findings are stated in the source's terms, each with a locator.
+- In the bib entry, mark missing metadata with `note = {Metadata incomplete: ...}`; in the note, mark the gap in the field. Never guess.
+- While research is ongoing, list candidate concepts in the `Concepts` section as plain text. Turn them into wikilinks in Step 3.
 
-Use the vault's existing concept notes. If a concept the report needs has no note, add the minimum note in the vault's format and link it into the ladder; do not invent evidence.
+**Done when** every source that informs a claim or concept has a note and a bib entry; every finding carries a locator; each note states the finding in the source's terms.
 
-**Done when** every reading-path concept has a note, the order is justified, and the path links are ready.
+### 3. Build concepts from the findings
 
-### 3. Write the standalone report
+Work bottom-up. At each checkpoint and at the end:
 
-Write `REPORT.md` from the synthesis, not by concatenating notes. Use [`assets/report-template.md`](assets/report-template.md). The template is a starting point, not a form: delete sections that do not apply, and keep every remaining line earning its place.
-
-The shape:
-
-1. Title and one-sentence answer.
-2. **TL;DR**: 3–5 bullets, each a complete finding.
-3. The question and scope: for whom, what this covers, what it does not, and the cutoff.
-4. **What the evidence says**: 3–6 sections organized by idea, each heading a claim.
-5. **Where the evidence is thin**: disagreements, single-source claims, gaps.
-6. **Reading path**: 3–8 focus concepts in order, each linked to its vault note with one line on why it matters.
-7. Implications or next actions, when the evidence supports them.
-8. Sources: a compact list, each linked to its source note; full metadata lives in `references.bib`.
-
-Use normal Markdown, not wikilinks. Cite with `[@key]` or `[@key, p. 4]`. Link the vault's `Home.md` and every reading-path concept with relative Markdown links; other vault links are optional. The prose must still make sense if the reader never follows them.
-
-Ensure `Home.md` links back to the report with a relative Markdown link, not a wikilink.
+1. List the findings across the source notes, one line each.
+2. Cluster them by what they share: a mechanism, a result, a method, a condition, or a disagreement.
+3. Name each cluster with the **sources' own vocabulary**, as a reader would search for it.
+4. Write a concept note (`assets/concept-note-template.md`) for each, with its Evidence links. For the confidence scale, read `CONVENTIONS.md` §Confidence.
 
 Rules:
 
-- Write to the reader's question, not as a survey: organize by idea and make the argument across sources.
-- If the user stated a decision or question, answer it explicitly in the TL;DR and Implications.
-- Give every factual claim a citation. Label your own inference with `[synthesis]`.
-- Label confidence where it changes how much weight a claim should get, using the scale in [`references/CONVENTIONS.md`](references/CONVENTIONS.md).
-- Make each heading a claim, so a heading-only skim reads as the argument.
-- Define jargon on first use and link the focus concept.
-- Prefer concrete numbers, conditions, and examples.
-- Never invent a citation, quote, or metadata field. A claim that needs a source outside the vault is a research gap, not something to cite from memory.
+- A concept is something a reader would want to look up on its own. If you cannot say what it explains in one sentence, merge it.
+- Include what the question did not ask about: surprises, adjacent ideas, boundary conditions.
+- Give disagreements and method limits their own concepts, or a clear place in a concept's `Limits` section, so tensions are findable.
+- A question term that no source supports is a gap for the report, not a vault note.
+- Typical concept: 2–6 sources. Single-source concepts are fine when the finding is pivotal or distinctive. Split a concept that makes two separate claims.
 
-Most reports land around 800–1,200 words. If the material needs more, keep the top decision-relevant and push detail into the notes.
+**Done when** every source note links to at least one concept; every concept links to at least one source and is named in the sources' vocabulary.
 
-**Done when** a reader who never opens the vault can answer the question, every citation resolves, every reading-path concept is linked, every cited source is linked from Sources, and the report links the vault's `Home.md`.
+### 4. Group into topics
 
-### 4. Validate the bibliography
+Group concepts by shared theme in the findings. Use `assets/topic-template.md`. Aim for 2–6 top-level topics with roughly 3–7 child concepts each; past about 8, split into subtopics (`CONVENTIONS.md` §Shape). Each topic gets a short synthesis, not just a list of links.
 
-`references.bib` is the project bibliography; the report cites a subset. Check every `[@key]` in the report against the bib. If an entry is missing, derive it from the source note's frontmatter using the entry type and fields in [`references/CONVENTIONS.md`](references/CONVENTIONS.md). If the note is missing too, flag the gap rather than inventing metadata.
+A concept that fits two topics gets one `parent`, the topic where a reader would look first; link the other in `Related`.
 
-**Done when** every cited key has a bib entry and every source note used by the report has a note the reader can open.
+**Done when** every concept and topic has exactly one parent; every parent links to each child; each topic's synthesis is 2–4 sentences that make a claim.
 
-### 5. Audit
+### 5. Wire the graph
 
-Run the checker from this skill's directory, passing an absolute path to the project root:
+Add cross-links that carry a reason:
+
+- `Related` on concepts: siblings, contrasts, and links across topics.
+- `Connections` on sources: supports, contradicts, extends.
+
+For link syntax and direction, read `CONVENTIONS.md` §Linking and §Hierarchy.
+
+Write `Home.md` from `assets/home-template.md`: a short paragraph on the question and what the vault found (include the research cutoff), the top-level topics, at most three start-here concepts, and a relative Markdown link to `../REPORT.md` (not a wikilink).
+
+**Done when** every `Related` and `Connections` link states a relation, and `Home.md` has its paragraph and cutoff, top-level topics, at most three start-here concepts, and the report link.
+
+### 6. Test the structure
+
+Before writing the report:
+
+- **Blind-taxonomy test.** Look at the topic and concept names. Could someone have drafted this tree from the question alone, without reading any sources? If yes, it is question-shaped. Re-cluster from the findings.
+- **Walk a branch.** Follow the links from `Home` to a topic, a concept, and a source. Each hop should explain why the next note exists. If a hop does not, cut the link or move the note to the branch that explains it.
+- **Detail test.** Pick a specific finding from a source. Can you reach it from `Home` in three clicks (four when a topic has subtopics)? If not, flatten the chain or add a start-here link on `Home`.
+
+**Done when** all three tests pass. Step 7 begins after this gate.
+
+### 7. Write the report
+
+Write `REPORT.md` from the vault with `assets/report-template.md`; its comments carry the section targets (delete them in the report). Keep the required sections: TL;DR, The question, What the evidence says, Where the evidence is thin, Reading path, Sources; `Implications` is optional. If the evidence is strong, keep `Where the evidence is thin` and state the weakest claim.
+
+- Reading path: 3–8 concepts in the order a reader needs them, each a relative Markdown link with one line on why it matters; it may cut across topics. `CONVENTIONS.md` §Reading path has the rules.
+- Cite every factual claim with `[@key]` or `[@key, p. 4]`; mark your own inference `[synthesis]`; label confidence with the scale in `CONVENTIONS.md` §Confidence.
+- Normal Markdown, no wikilinks. Link `vault/Home.md`, every reading-path concept, and every cited source from `Sources`; `CONVENTIONS.md` §Citations in REPORT.md has the syntax. The text must still make sense if no link is followed.
+- Never invent a citation or quote. A claim with no source in the vault is a research gap.
+- Most reports land at 800–1,200 words. Push detail into the vault.
+
+**Done when** every factual claim has a citation or `[synthesis]`; every evidence heading is a claim; the report reads as an answer without following links.
+
+### 8. Check
+
+Run from this skill's directory:
 
 ```bash
 python3 scripts/check_report.py /absolute/path/to/research/<project>
 ```
 
-It validates the input vault and the report: files exist, wikilinks resolve, the report is wikilink-free, citations resolve, source notes and BibTeX entries match, parent links form a ladder, `Home` stays a portal, the reading path is present, and the report links into the vault.
+Fix every `ERROR`. Treat each `WARN` as a question: fix it, or keep it and name it with the reason in the handoff.
 
-Fix every error. Keep a warning only when the input vault legitimately omits the field; say which warning you kept and why.
+Then:
 
-Then do the judgment pass:
+- Read the headings and first sentences only; the argument should be clear.
+- Spot-check load-bearing citations (every one in the TL;DR; every one in Implications when present; one per evidence section) against the source note. The checker proves structure, not truth.
+- Recheck numbers, names, dates and quotes against the source note, and against `source_file` when it exists.
+- Keep credentials, private URLs and personal data out of the report.
 
-- Read only the headings and the first sentence under each. If the argument is not clear, rewrite.
-- Follow the reading path from the first concept to the last. If the order is not obvious, fix it.
-- Open the graph and follow one branch from `Home` down to a source. If the chain is not obvious, report the vault issue or repair a small link.
-- Spot-check the load-bearing citations: every citation in the TL;DR and Implications, plus one per evidence section. Open the source note and confirm the cited finding actually supports the sentence. The checker proves structure, not truth.
-- Recheck every number, name, date, and quote against the source.
-- Remove credentials, private URLs, and personal data that do not belong in the report.
+**Done when** the checker reports no `ERROR` lines, every warning is either fixed or named in the handoff as deliberate, and the checks above are done.
 
-**Done when** the checker exits clean, or every remaining warning is an input-vault gap you named in the handoff; a heading-only skim gives the answer; the reading path is legible; and the load-bearing citations have been spot-checked.
+### 9. Hand off
 
-### 6. Hand off
+Deliver `REPORT.md`, `vault/Home.md`, and `references.bib` in whatever way the environment supports. Say what each is for, name the reading path, and list any gaps or kept warnings. Deliver paths and a short handoff; keep the report in its file.
 
-Tell the user where the report, the vault entry point, and the bibliography are, and what each is for:
-
-- `REPORT.md` — start here; the five-minute answer.
-- `vault/Home.md` — the entry point to the abstraction ladder.
-- `references.bib` — the citation base.
-
-Name the reading path and any gaps or warnings. Give the paths and a short orientation; leave the full text in `REPORT.md`.
-
-**Done when** the user has the three paths, the reading path, and any gaps or warnings, and no full report text was pasted into chat.
+**Done when** all three artifacts are delivered, the reading path is named, and any gaps or kept warnings are listed.

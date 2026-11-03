@@ -7,6 +7,7 @@ aliases:
 tags:
   - research/{{slug}}
   - concept
+# confidence scale: see CONVENTIONS.md §Confidence
 confidence: {{high|medium|low}}
 status: {{seed|developing|solid}}
 ---
@@ -19,9 +20,9 @@ status: {{seed|developing|solid}}
 
 {{Definition a smart reader can hold.}}
 
-## Why it matters here
+## Why it matters
 
-{{The role this concept plays in the report's argument.}}
+{{What this idea explains or changes in the findings. Name any tension with other concepts.}}
 
 ## Mental model
 

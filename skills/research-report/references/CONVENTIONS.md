@@ -4,7 +4,7 @@ The stable bits the checker and the reader rely on. The project root can vary; t
 
 ## Scope
 
-The vault is the research record. It is research-scoped: it can hold more sources and concepts than any one report uses. The report is a view of the vault, written outside it; it may cite a subset of the bibliography and link a subset of the concepts.
+The vault is the research record, built from the findings. It is research-scoped: it can hold more sources and concepts than any one report uses. The report is a view of the vault, written outside it; it is question-shaped, while the vault is findings-shaped. It may cite a subset of the bibliography and link a subset of the concepts.
 
 ## Citation keys
 
@@ -18,7 +18,7 @@ Use the same key for the source note filename, the `key` frontmatter field, and 
 
 ## Frontmatter
 
-Every note starts with YAML frontmatter. Metadata fields are required when the source provides them; mark genuine gaps rather than guessing. `parent` is always required on concept and topic notes.
+Every note starts with YAML frontmatter. Metadata fields are required when the source provides them; mark genuine gaps in the field. `parent` is always required on concept and topic notes.
 
 | Note | Required |
 |---|---|
@@ -120,7 +120,7 @@ Home
 - **Concept → children:** a broader concept's `Sub-concepts` section links down to its child concepts.
 - **Topic → children:** the topic note's `Core concepts` and `Subtopics` sections link down.
 - **Topic → sources:** keep direct source links out of topics. Evidence attaches at the concept level, so the graph stays `source → concept → topic`.
-- **Home → top-level topics:** `Home.md` links to the top-level topics and at most three start-here concepts. Keep it under a dozen links; the checker warns when Home grows into an index.
+- **Home → top-level topics:** `Home.md` is the portal: it links to the top-level topics and at most three start-here concepts, never to sources. Keep it under a dozen links; the checker warns when Home grows into an index.
 - `parent` is the single hierarchical edge. Put sibling and cross-topic links in `Related`, not in `parent`.
 - Parent notes link down; children link up. Both directions make the hierarchy visible in the graph and navigable in the files.
 - A topic note is a real note: it needs a short synthesis, not just a list of links.
@@ -133,7 +133,17 @@ Confidence describes the claim, not the source's prestige:
 - `medium` — one solid primary source, or indirect evidence with a clear chain.
 - `low` — a single anecdote, an unreviewed preprint, a claim the sources disagree on, or your inference.
 
-Use the same scale in the source note and the report, including the uncertainty section. A high-confidence source can carry a low-confidence claim.
+On concept notes and in the report, the scale above applies to the claim. On a source note, `confidence` is how far its extracted findings can be trusted: the source's quality and how directly you read it. A high-confidence source can carry a low-confidence claim.
+
+## Shape
+
+The checker verifies structure; these targets keep the graph worth walking.
+
+- 2-6 top-level topics. A single topic usually means the vault mirrors the question.
+- About 3-7 child concepts per topic. Past about 8, split into subtopics.
+- Concepts are named in the sources' vocabulary, not the question's. Include ideas the question never mentioned.
+- Disagreements and method limits are findable: their own concept, or a clear `Limits` entry.
+- Every `Related` and `Connections` link states a relation.
 
 ## Linking
 
@@ -144,7 +154,7 @@ Use the same scale in the source note and the report, including the uncertainty 
 - Every note is reachable from `Home.md` through the hierarchy. No orphans.
 - Within the vault, use wikilinks. Link to files outside the vault (the report, the bibliography) with relative Markdown links. Web links are URLs.
 - Link the report from `Home.md` with a Markdown link, not a wikilink, so it stays out of the graph.
-- Avoid link farms: a note that only lists links is a table of contents. Give it a short synthesis and a clear place in the hierarchy.
+- A note that only lists links is a table of contents; give it a short synthesis and a clear place in the hierarchy.
 
 ## Reading path
 
@@ -179,7 +189,7 @@ The bibliography belongs to the research record, not the report.
 - Wrap titles in braces to preserve capitalization.
 - Escape LaTeX specials (`&`, `%`, `$`, `#`, `_`, `{`, `}`, `~`, `^`, `\`) in text fields. Keep URLs raw inside `url = {...}`.
 - For web sources, add `urldate = {YYYY-MM-DD}` from `accessed`.
-- Missing metadata: keep the fields you have and add `note = {Metadata incomplete: missing ...}`. Do not guess.
+- Missing metadata: keep the fields you have and add `note = {Metadata incomplete: missing ...}`.
 
 Example entry:
 
