@@ -22,7 +22,7 @@ Because everything is saved in `.work/`, you can run **`/new`** (clear context w
 | Skill | Role / Analogy | When do you run it? | What does it read? | What does it produce? | Writes app code? |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **`/skill:spec`** | **The Architect & Blueprint Writer** | At the **start** of any new feature or fuzzy change. | Your prompt + existing codebase (`GLOSSARY.md`, `docs/adr/`). | Interviews you 1 question at a time → updates `GLOSSARY.md` / `docs/adr/` → writes **`.work/spec.md`**. | **No** (Zero app code) |
-| **`/skill:execute`** | **The Autonomous Builder** | Once `.work/spec.md` is ready (or directly for an obvious small bug). | **`.work/spec.md`** (or your bug report). | Working code + tests + runtime proof receipts in **`.work/evidence.md`** (or `NO_OP` if a bug can't be reproduced). | **Yes** (Autonomous Red → Green slices) |
+| **`/skill:execute`** | **The Autonomous Builder** | Once `.work/spec.md` is ready, after `verify` flags `CHANGES_REQUIRED`, or directly for an obvious small bug. | **`.work/spec.md`** + **`.work/review-findings.md`** (if present). | Working code + tests + runtime proof receipts in **`.work/evidence.md`** (or `NO_OP` if a bug can't be reproduced). | **Yes** (Autonomous Red → Green slices) |
 | **`/skill:verify`** | **The QA Inspector** *(Grades today's change)* | After `execute` finishes, **before** you commit or merge. | `git diff` + **`.work/spec.md`** + **`.work/evidence.md`**. | Spawns 2 fresh-context subagents → appends a **60-Second Approval Verdict** to `.work/evidence.md` + writes **`.work/review-findings.md`**. | **No** (Inspects & tries to break the diff) |
 | **`/skill:harden`** | **The Factory Tooling Engineer** *(Upgrades tomorrow's line)* | **Only when needed**—after `verify` caught a bad habit or the agent struggled. | **`.work/review-findings.md`** + repo check scripts (`Makefile`, `package.json`). | Adds a deterministic check (type constraint, linter rule, or 20-line check script with a self-fixing error message) wired into your check command. | **Tooling / checks only** (+ cleans old violations) |
 | **`/skill:arch-audit`** | **The Codebase Gardener** *(Periodic health check)* | **Occasionally** (e.g., weekly or when a repo feels messy), outside daily feature work. | The whole repository structure, imports, and `docs/adr/`. | Ranks the top 3–4 tangled/shallow modules with ASCII diagrams → writes your chosen cleanup target to **`.work/spec.md`**. | **No** (Hands off to `execute`) |
@@ -90,10 +90,11 @@ When you've shipped several features and want to make sure the architecture hasn
 
 ## 4. What Permanent Files Live in Your Git Repo?
 
-Your Git history stays clean. Only **three** lightweight documentation structures are ever committed to Git:
+Your Git history stays clean. Only lightweight documentation structures are ever committed to Git:
 
 1. **`AGENTS.md` (<100 lines):** Strictly a short map/table of contents (how to run your check command, where top-level folders live). Never a giant wall of rules.
 2. **`GLOSSARY.md`:** A concise dictionary of your project's domain nouns and verbs so you and the agent always name files, types, and functions consistently.
 3. **`docs/adr/`:** Short 1-page Architecture Decision Records *only* for hard-to-reverse structural choices.
+4. **`CODING_STANDARDS.md` *(Optional — Tier 4 last resort)*:** Only for genuine semantic judgment calls that no type constraint, linter rule, or check script can enforce mechanically.
 
 Everything else (`.work/spec.md`, `.work/evidence.md`, `.work/review-findings.md`) stays in `.work/` (gitignored) and disappears when the task is done.

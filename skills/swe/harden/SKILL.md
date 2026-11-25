@@ -27,12 +27,16 @@ Whenever an agent makes a mistake, fix it at the **highest possible tier** below
    - Read `.work/review-findings.md` (if present), inspect recent git commits/session friction, and check the repository's current gate commands (`package.json`, `Makefile`, pre-commit hooks, CI workflows).
    - Note if the repository has **no single check command** (e.g., no `make check` or `npm run check` running typecheck + lint + test)—that missing guardrail is automatically Priority #1.
 
+   *Completion criterion:* All findings in `.work/review-findings.md` (or recent session mistakes) and the repository's existing check scripts have been inspected.
+
 2. **Present Ranked Hardening Proposals in Plain Language.**
    - For each candidate (most severe first, max 3–5 proposals so you don't overwhelm the user), explain clearly:
      - **The Failure Mode:** What the agent did wrong (or what guardrail is missing).
      - **The Pyramid Tier (1–4):** Why this belongs in a type, a custom check script/linter rule, a verification script, or a doc pointer.
      - **How the Check Works:** In 2 plain sentences, what the check script or linter rule will scan for and the exact self-remediating error message it will print to the agent.
-   - Ask the user which proposals to implement now.
+   - Ask the user which proposals to implement now and wait for their selection.
+
+   *Completion criterion:* Ranked proposals with self-remediating error messages are presented and the user has approved which ones to implement.
 
 3. **Implement, Wire, and Test the Guardrails.**
    - Implement the approved checks.
