@@ -29,16 +29,26 @@ Whenever an agent makes a mistake, fix it at the **highest possible tier** below
 
    *Completion criterion:* All findings in `.work/review-findings.md` (or recent session mistakes) and the repository's existing check scripts have been inspected.
 
-2. **Present Ranked Hardening Proposals in Plain Language.**
-   - For each candidate (most severe first, max 3–5 proposals so you don't overwhelm the user), explain clearly:
-     - **The Failure Mode:** What the agent did wrong (or what guardrail is missing).
-     - **The Pyramid Tier (1–4):** Why this belongs in a type, a custom check script/linter rule, a verification script, or a doc pointer.
-     - **How the Check Works:** In 2 plain sentences, what the check script or linter rule will scan for and the exact self-remediating error message it will print to the agent.
+2. **Triage and Filter the Accumulated Candidates (Robust vs. Stiff).**
+   - Ground every candidate in the actual repository: check whether the pattern still appears elsewhere in the codebase on HEAD (run a search or command and keep the output) or was an in-iteration mistake that `/skill:execute` already fixed (cite the original `file:line` or diff). Drop any candidate whose underlying claim was mistaken.
+   - Collapse overlapping items into one issue each, noting if a mistake **recurred across multiple `execute` ↔ `verify` passes**, and classify each item into one bucket: **boundary/pattern** (architectural seam or code shape that invites bugs), **gate** (missing unified check command, skipped test/typecheck target, or non-asserting verification script), or **judgment** (semantic standard no script can decide; Tier 4 at most).
+   - **Apply the Robust vs. Stiff Filter:** Evaluate whether locking each candidate into a permanent check makes the repository **robust** or **stiff**:
+     - **Robust (Keep):** Enforces a real module boundary, domain invariant, type constraint, or full-repo check gate that catches genuine bugs early without blocking valid refactoring.
+     - **Stiff (Drop):** Calcifies incidental implementation details, bans a surface proxy for a deeper design smell, or fires false positives on legitimate changes. Drop candidates that make the repo stiff (and tell the user in one line why you dropped them).
+
+   *Completion criterion:* Every accumulated candidate is grounded against the repo, overlaps are collapsed with recurrence noted, each surviving candidate is bucketed, and candidates that would make the repo stiff are filtered out.
+
+3. **Present Ranked Hardening Proposals in Plain Language.**
+   - Lead with a numbered summary list of the surviving proposals (plus a brief note on any dropped "stiff" candidates) in the format `[bucket] One plain sentence stating the issue.`
+   - Rank by leverage (missing unified gate first, then patterns that recurred across passes, then high-risk boundary leaks; max 3–5 proposals). For each proposal, explain clearly:
+     - **The Failure Mode & Evidence:** What the agent did wrong (or what guardrail is missing), whether it recurred during the iteration, and the supporting command output or `file:line` citation from step 2.
+     - **Why It Makes the Repo Robust (Not Stiff):** The invariant or seam it protects and why it won't get in the way of normal code changes.
+     - **The Pyramid Tier (1–4) & One-Line Fix:** Why this belongs in a type/API constraint, a custom check script/linter rule, a verification script, or a doc pointer, and the smallest guard that closes it (the concrete script and self-remediating error message are drafted during step 4).
    - Ask the user which proposals to implement now and wait for their selection.
 
-   *Completion criterion:* Ranked proposals with self-remediating error messages are presented and the user has approved which ones to implement.
+   *Completion criterion:* Ranked proposals — each evaluated for robustness and carrying its evidence from step 2 — are presented and the user has approved which ones to implement.
 
-3. **Implement, Wire, and Test the Guardrails.**
+4. **Implement, Wire, and Test the Guardrails.**
    - Implement the approved checks.
    - **Prove the check catches the bad pattern:** Temporarily verify that the new linter/script fails on the banned pattern and prints the remediation message.
    - **Clean the garden:** Fix any existing occurrences of the banned pattern in the codebase so future agents never see a bad example in the repo and copy it.

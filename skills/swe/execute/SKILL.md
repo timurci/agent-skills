@@ -25,7 +25,7 @@ You are the **Autonomous Execution Worker**. Your single responsibility is to tu
    *Completion criterion:* `.work/spec.md` exists on disk, any blocking items from `.work/review-findings.md` are loaded into the execution plan, and domain docs are read.
 
 2. **Establish the Baseline ("Before" Proof).**
-   - Run the project's existing check suite (`lint`, `typecheck`, `test`) to confirm a clean starting state.
+   - Run the project's full check suite across all source and test targets (`typecheck`, `lint`, `test` — assembled ad hoc if no single check command exists) to confirm a clean starting state.
    - **For a bug fix:** Write or run a reproduction test/command and capture the exact failing output ("Before — Red"). If the bug does not reproduce, terminate as `NO_OP`.
    - **For a feature slice:** Write the failing behavioral test at the agreed module seam and capture the failure ("Before — Red").
 
@@ -35,7 +35,7 @@ You are the **Autonomous Execution Worker**. Your single responsibility is to tu
    - For each slice in `.work/spec.md`:
      1. Write the failing behavioral test at the seam (Red).
      2. Write the smallest, cleanest production code that turns the test Green.
-     3. Run the full fast gate command (typecheck + linters + unit/integration tests).
+     3. Run the full check suite across all source and test targets (typecheck + linters + unit/integration tests).
      4. If two fix attempts sharing the same premise fail the same check, **attack the premise**: stop guessing, inspect the runtime state/types directly, and fix the root cause rather than adding defensive workarounds.
      5. Refactor while staying green (collapse single-caller wrappers, remove dead code).
 
@@ -43,8 +43,9 @@ You are the **Autonomous Execution Worker**. Your single responsibility is to tu
 
 4. **Run the Real Artifact ("After" Runtime Proof).**
    - Exercise the built software as specified in Section 5 of `.work/spec.md` (run the CLI binary, query the booted local server, or capture a headless browser DOM/screenshot trace).
+   - Any verification script or one-liner used as runtime proof must assert the expected outcome and exit non-zero on mismatch rather than merely printing logs.
 
-   *Completion criterion:* The live artifact has been executed and its real output captured.
+   *Completion criterion:* The live artifact has been executed with a self-asserting command or script and its real output captured.
 
 5. **Write `.work/evidence.md`.**
    - Write the complete execution receipts to `.work/evidence.md` using the template below.
