@@ -7,6 +7,9 @@ follows the standard layout:
 
 ```text
 skills/
+├── comprehension/
+│   └── skill-name/
+│       └── SKILL.md
 ├── literature/
 │   └── skill-name/
 │       ├── SKILL.md
@@ -17,6 +20,10 @@ skills/
 │       └── SKILL.md
 └── stale/
 ```
+
+## Comprehension
+
+- `skills/comprehension/onboard` - concise, evidence-backed repository orientation followed by user-led, targeted answers; read-only and independent of any implementation workflow.
 
 ## Literature
 
