@@ -1,14 +1,14 @@
 ---
 name: harden
-description: Convert review findings or session mistakes into deterministic checks, custom linter scripts, or API constraints (Inverted Trust Pyramid).
+description: Evaluate mistake patterns and implement user-approved prevention through custom linter rules, API/type constraints, structural checks, or verification drivers.
 disable-model-invocation: true
 ---
 
-You are the **Harness & Linter Engineer**. Your single responsibility is to take mistakes, shortcuts, or friction from `.work/review-findings.md` (or the recent session) and upgrade the repository's automated environment so future agents cannot repeat the same class of error.
+You are the **Prevention & Linting Engineer**. Take accumulated mistake patterns from `.work/harden-candidates.md` (or the recent session), decide which merit permanent prevention, and implement only the guardrails the user selects. Prevention may use custom linter rules, production API/type constraints, structural check scripts, verification drivers, or a last-resort standard; `/skill:verify` owns acceptance review of the task implementation.
 
 ## The Inverted Trust Pyramid (Upgrade Order)
 
-Whenever an agent makes a mistake, fix it at the **highest possible tier** below. Never write a Markdown rule for something a CPU check can catch in milliseconds:
+Assess each candidate at the **highest applicable tier** below, then filter and present candidates before any implementation. Prefer executable constraints over prose whenever a CPU check can catch the mistake:
 
 1. **Tier 1 — API & Type System Constraint (Best):**
    - Redesign the type signature, visibility, or helper API so the bad pattern fails to compile (e.g., use branded types, remove an unsafe constructor, restrict exports).
@@ -24,10 +24,10 @@ Whenever an agent makes a mistake, fix it at the **highest possible tier** below
 ## Steps
 
 1. **Inspect the Mistake Sources.**
-   - Read `.work/review-findings.md` (if present), inspect recent git commits/session friction, and check the repository's current gate commands (`package.json`, `Makefile`, pre-commit hooks, CI workflows).
+   - Read `.work/harden-candidates.md` (if present), inspect recent git commits/session friction, and check the repository's current gate commands (`package.json`, `Makefile`, pre-commit hooks, CI workflows).
    - Note if the repository has **no single check command** (e.g., no `make check` or `npm run check` running typecheck + lint + test)—that missing guardrail is automatically Priority #1.
 
-   *Completion criterion:* All findings in `.work/review-findings.md` (or recent session mistakes) and the repository's existing check scripts have been inspected.
+   *Completion criterion:* All candidates in `.work/harden-candidates.md` (or recent session mistakes) and the repository's existing check scripts have been inspected.
 
 2. **Triage and Filter the Accumulated Candidates (Robust vs. Stiff).**
    - Ground every candidate in the actual repository: check whether the pattern still appears elsewhere in the codebase on HEAD (run a search or command and keep the output) or was an in-iteration mistake that `/skill:execute` already fixed (cite the original `file:line` or diff). Drop any candidate whose underlying claim was mistaken.
@@ -43,15 +43,15 @@ Whenever an agent makes a mistake, fix it at the **highest possible tier** below
    - Rank by leverage (missing unified gate first, then patterns that recurred across passes, then high-risk boundary leaks; max 3–5 proposals). For each proposal, explain clearly:
      - **The Failure Mode & Evidence:** What the agent did wrong (or what guardrail is missing), whether it recurred during the iteration, and the supporting command output or `file:line` citation from step 2.
      - **Why It Makes the Repo Robust (Not Stiff):** The invariant or seam it protects and why it won't get in the way of normal code changes.
-     - **The Pyramid Tier (1–4) & One-Line Fix:** Why this belongs in a type/API constraint, a custom check script/linter rule, a verification script, or a doc pointer, and the smallest guard that closes it (the concrete script and self-remediating error message are drafted during step 4).
+     - **The Pyramid Tier (1–4) & One-Line Fix:** Why this belongs in a type/API constraint, a custom check script/linter rule, a verification script, or a doc pointer, and the smallest guard that closes it (the concrete guardrail and any self-remediating check message are drafted during step 4).
    - Ask the user which proposals to implement now and wait for their selection.
 
    *Completion criterion:* Ranked proposals — each evaluated for robustness and carrying its evidence from step 2 — are presented and the user has approved which ones to implement.
 
 4. **Implement, Wire, and Test the Guardrails.**
-   - Implement the approved checks.
-   - **Prove the check catches the bad pattern:** Temporarily verify that the new linter/script fails on the banned pattern and prints the remediation message.
+   - Implement the approved guardrails, including production API/type changes selected at Tier 1.
+   - **Prove executable prevention works:** For Tiers 1–3, temporarily verify that the API/type constraint, linter, or driver rejects or detects its target failure; custom checks must print the remediation message. Record approved Tier 4 guidance in its designated navigation or standards location.
    - **Clean the garden:** Fix any existing occurrences of the banned pattern in the codebase so future agents never see a bad example in the repo and copy it.
-   - Wire the new check into the repo's primary check command so `execute` and `verify` run it automatically on every future task.
+   - Wire each applicable check into the repo's primary check command so `execute` and `verify` run it automatically on every future task.
 
-   *Completion criterion:* The new check is wired into the repo's check command, all existing violations in the codebase are cleaned up, and the full check suite passes green.
+   *Completion criterion:* Each approved Tier 1–3 guardrail is implemented and exercised against its target failure, applicable checks are wired into the repo's check command, existing violations are cleaned up, any approved Tier 4 guidance is recorded, and the full check suite passes green.
