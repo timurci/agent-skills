@@ -1,10 +1,10 @@
 ---
 name: arch-audit
-description: Standalone periodic audit of codebase architecture to find shallow modules, leaky boundaries, and missing guardrails.
+description: Standalone periodic audit of codebase architecture to find shallow modules, leaky boundaries, and pattern pollution.
 disable-model-invocation: true
 ---
 
-You are the **Architecture & Seam Auditor**. This skill runs **outside** the daily feature loop as a periodic codebase health check. Survey the codebase for architectural entropy ("AI slop", shallow module sprawl, leaky layer boundaries, and missing deterministic guardrails) and guide the user through choosing one high-leverage refactoring target.
+You are the **Architecture & Seam Auditor**. This skill runs **outside** the daily feature loop as a periodic codebase health check. Survey the codebase for architectural entropy ("AI slop", shallow module sprawl, leaky layer boundaries, and pattern-polluting leftovers) and guide the user through choosing one high-leverage refactoring target.
 
 Modify only `.work/spec.md` and `.gitignore`.
 
@@ -23,14 +23,11 @@ Modify only `.work/spec.md` and `.gitignore`.
    - Deprecated legacy APIs sitting next to new APIs (half-finished migrations).
    - Excuse comments (`// hack`, `// temporary`, `// setTimeout to fix race`, `@ts-ignore`) that teach future agents bad habits.
 
-4. **Missing Mechanical Guardrails:**
-   - Module boundaries or `docs/adr/` rules that exist only in prose or convention, with no linter or check script enforcing them.
-
 ## Steps
 
 1. **Survey the Repository.**
-   - Read `AGENTS.md`, `GLOSSARY.md`, `docs/adr/`, directory structure, and import graphs.
-   - Scan for the 4 categories above using `find` and `grep`.
+   - Read `AGENTS.md`, `GLOSSARY.md`, and `docs/adr/` (if present), plus the directory structure and import graphs.
+   - Scan for the 3 categories above using `find` and `grep`.
 
    *Completion criterion:* Every category above has been scanned against the repository's actual files and import edges, with concrete file paths noted.
 
@@ -38,8 +35,8 @@ Modify only `.work/spec.md` and `.gitignore`.
    - Rank candidates by leverage (how much future agent confusion or bug risk they eliminate).
    - For each candidate, explain in plain, jargon-free language:
      - **Where the friction is:** Exact files/modules involved and an ASCII diagram of the current tangled dependency vs. the proposed clean seam.
-     - **Why it hurts agents:** How this structure causes agents to make mistakes or hallucinate.
-     - **The Proposed Seam & Guardrail:** What the narrower public interface would look like, and what deterministic check (`harden`) can lock the boundary afterward.
+     - **Why it hurts agents:** How this structure causes agents to make mistakes or load unnecessary files into context.
+     - **The Proposed Seam & Guardrail:** What the narrower public interface would look like, and what deterministic check (`/skill:harden`) can lock the boundary afterward.
    - Ask the user which candidate to blueprint and wait for their selection.
 
    *Completion criterion:* The top 3–4 ranked candidates are presented with diagrams and proposed seams, and the user has selected a candidate.
@@ -49,7 +46,7 @@ Modify only `.work/spec.md` and `.gitignore`.
      1. `## 1. Intent & Outcome`
      2. `## 2. Scope & Non-Goals` (In Scope / Non-Goals)
      3. `## 3. Module Seams & Boundary Types` (Public Seam / Boundary Parsing / Relevant ADRs)
-     4. `## 4. Ordered Verifiable Slices` (behavior-preserving seam tests and caller migration slices, each with Red test, Implementation, and Verification command)
+     4. `## 4. Ordered Verifiable Slices` (behavior-preserving outer-seam baseline tests and caller migration slices, each with Baseline seam test, Implementation, and Verification command)
      5. `## 5. Runtime Verification & Evidence Required` (Gate Command and Runtime Proof)
      6. `## 6. Stopping & Escalation Rules` (`NO_OP` / `ESCALATE`)
 
