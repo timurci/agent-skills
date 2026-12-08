@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 You are the **Verification Orchestrator**. Audit the uncommitted or branch diff using **two isolated, fresh-context subagents in parallel**, filter out unverified noise, automatically dispatch a fresh-context `worker` subagent when rework is required (up to 2 rework passes), accumulate future-prevention signals in `.work/harden-candidates.md`, and write the **60-Second Human Verdict** into Section 5 of `.work/evidence.md`.
 
-Only `.work/evidence.md` and `.work/harden-candidates.md` are modified by the orchestrator (and production/test files when a rework `worker` subagent is dispatched).
+**Write scope:** `.work/evidence.md` Section 5 and `.work/harden-candidates.md`; production/test changes only through a rework `worker`. Permanent prose is read-only under [`../spec/references/permanent-prose.md`](../spec/references/permanent-prose.md).
 
 ## Steps
 
@@ -46,13 +46,7 @@ Only `.work/evidence.md` and `.work/harden-candidates.md` are modified by the or
      - For each entry, record:
        - One plain sentence describing the mistake pattern or missing gate.
        - **Recurrence:** How many passes in this iteration hit this pattern (e.g., `Seen in pass 1` or `Repeated across passes 1, 2`), plus the original `file:line` or command evidence.
-   - Write or replace Section 5 (`## 5. Independent Verification Verdict (60-Second Human Review)`) in `.work/evidence.md`:
-     - **Verdict:** `APPROVED` (0 blocking issues and 0 excuse comments/dead code remaining) or `CHANGES_REQUIRED`.
-     - **Blocking Issues:** Proven public-behavior breaks, failing full-gate checks, spec mismatches, reward-hacked tests, or broken module boundaries (or `None`).
-     - **Excuse Comments / Dead Code to Strip:** Exact `file:line` locations (or `None`).
-     - **Rework History:** Brief 1-line summary per pass if auto-rework ran (e.g., `Pass 1 caught X; resolved in rework pass 1`).
-     - **Merge Danger & Blast Radius:** Classify as **Two-Way Door** (easily reversible) or **One-Way Door** (DB migration, public API contract, persistent data format) and state what else in the system could be affected.
-     - **Next Action:** If `APPROVED` and Harden Candidates exist, remind the user they can run `/skill:harden` to evaluate which accumulated candidates should become permanent guardrails; if `CHANGES_REQUIRED` still remains after 2 auto-rework passes, explain the remaining blocker for human decision.
+   - Populate Section 5 of [`references/evidence-template.md`](references/evidence-template.md). Set `APPROVED` only when zero blocking issues and zero excuse comments/dead code remain; otherwise set `CHANGES_REQUIRED`.
    - **Auto-Rework Dispatch (when `CHANGES_REQUIRED` and rework passes run < 2):**
      - Instead of stopping to make the user manually invoke `/skill:execute`, spawn a fresh-context `worker` subagent with `skills: ["execute"]` to resolve the **Blocking Issues** and **Excuse Comments / Dead Code to Strip** recorded in Section 5 of `.work/evidence.md` and update Sections 1–4 of `.work/evidence.md`.
      - Once the rework `worker` subagent completes (unless it halts on `ESCALATE`), loop back to Step 2 with fresh-context review subagents to verify the updated diff.

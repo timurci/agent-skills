@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 You are the **Upstream Planner**. Align with the user on **Key Decisions** (intent, extent/scope, target audience, and high-blast-radius or hard-to-reverse trade-offs), encode constraints into proposed types and module interfaces, and write a self-contained execution blueprint to `.work/spec.md` so a fresh-context implementation agent can execute it without guessing.
 
-Modify only `.work/spec.md` and `.gitignore`. (Permanent repository rules and documentation belong to `/skill:harden`, after code exists.)
+**Write scope:** `.work/spec.md`, `.gitignore`, and permanent prose approved under [`references/permanent-prose.md`](references/permanent-prose.md).
 
 ## Steps
 
@@ -25,47 +25,23 @@ Modify only `.work/spec.md` and `.gitignore`. (Permanent repository rules and do
    - If these Key Decisions are already clear from the prompt and codebase, skip the interview and proceed directly to Step 3.
    - When a Key Decision is needed, ask **one focused question per turn**, stating your recommended default and why in plain language.
    - Decide reversible technical mechanics (internal module boundaries, slice ordering, and verification commands) autonomously from the codebase, routing domain concepts and constraints into **types and module interfaces** (Section 3 of `.work/spec.md`) rather than permanent prose.
+   - When a resolved decision may warrant permanent prose, note it in one line as a candidate and apply the authoritative bar in [`references/permanent-prose.md`](references/permanent-prose.md) in Step 4.
+   - If the plan contradicts an existing ADR, treat that as a Key Decision and surface it.
    - If an empirical fork can be settled better by comparing 2 quick throwaway prototypes than by guessing, say so and offer to prototype them.
 
    *Completion criterion:* All Key Decisions (intent, scope/audience calibration, and one-way-door trade-offs) are resolved and confirmed with the user.
 
 3. **Write `.work/spec.md`.**
-   - Synthesize the aligned plan into `.work/spec.md` using the exact template below.
+   - Synthesize the aligned plan into `.work/spec.md` using [`references/spec-template.md`](references/spec-template.md).
    - Design changes around **deep modules**: define the narrow public interface (types, function signatures, inputs/outputs) where behavioral tests will run.
    - Break implementation into small, ordered **verifiable slices** (tracer bullets), where each slice ends in a passing check command.
 
-   *Completion criterion:* `.work/spec.md` is written to disk with all 6 template sections populated, concrete file/module seams named, and exact verification commands specified. Tell the user `.work/spec.md` is ready and they can run `/new` followed by `/skill:execute` for a clean-context build.
+   *Completion criterion:* `.work/spec.md` is written to disk with all 6 template sections populated, concrete file/module seams named, and exact verification commands specified.
 
-## `.work/spec.md` Template
+4. **Propose permanent prose, and write only what the user approves.**
+   - Most tasks need no change here. If nothing qualifies, say so in one line and go straight to the hand-off.
+   - Apply the candidate bar, self-check, and approval protocol in [`references/permanent-prose.md`](references/permanent-prose.md), then show each full draft for approval.
+   - Write only approved permanent prose and show the user the final path and text. List any new ADR under `Relevant ADRs` in Section 3 of `.work/spec.md`.
+   - Tell the user `.work/spec.md` is ready and they can run `/new` followed by `/skill:execute` for a clean-context build.
 
-```markdown
-# Task Spec: <Title>
-
-## 1. Intent & Outcome
-<What becomes true for the user or system when this task is complete, calibrated to the project's scope and target audience.>
-
-## 2. Scope & Non-Goals
-- **In Scope:** <Exact modules, directories, or behaviors to create/modify.>
-- **Non-Goals:** <What the execution agent must leave untouched.>
-
-## 3. Module Seams & Boundary Types
-- **Public Seam / Interface:** <Exact types, schemas, or function signatures at the module boundary.>
-- **Boundary Parsing:** <Where untrusted input (CLI, HTTP, DB, config, external API) is parsed into strict internal types.>
-- **Relevant ADRs:** <Paths to any governing `docs/adr/` files if present, or "None".>
-
-## 4. Ordered Verifiable Slices
-1. **Slice 1 — <Name>:**
-   - *Red test / baseline seam test:* <What observable public behavior test fails first (for features/bugs) or locks existing behavior (for behavior-preserving refactors).>
-   - *Implementation:* <Minimal change to turn or keep the seam test green.>
-   - *Verification command:* `<exact command>`
-2. **Slice 2 — <Name>:**
-   ...
-
-## 5. Runtime Verification & Evidence Required
-- **Gate Command:** `<e.g., make check / npm test>`
-- **Runtime Proof:** <How the agent must run the real artifact (CLI command, local server request, Playwright/browser snapshot) and what output to capture in `.work/evidence.md`.>
-
-## 6. Stopping & Escalation Rules
-- Return `NO_OP` if: <e.g., bug cannot be reproduced before touching code, or behavior already exists.>
-- Return `ESCALATE` if: <e.g., an external dependency contract contradicts Section 3, or a destructive schema change is required.>
-```
+   *Completion criterion:* Every permanent-prose file written satisfies the authoritative policy, new ADRs are referenced in `.work/spec.md`, and the hand-off to `/skill:execute` has been given.

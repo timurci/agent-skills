@@ -33,15 +33,15 @@ skills/
 ## Software engineering
 
 A five-skill software factory that passes work through a gitignored `.work/` folder
-(`spec.md` → `evidence.md` → `review-findings.md` + `harden-candidates.md`). Read
+(`spec.md` → `evidence.md` + `harden-candidates.md`). Read
 [`skills/swe/PRINCIPLES.md`](skills/swe/PRINCIPLES.md) for the underlying philosophy and
 [`skills/swe/ONBOARDING.md`](skills/swe/ONBOARDING.md) for the end-to-end workflow.
 
 - `skills/swe/spec` - interview to resolve ambiguity, align on project calibration and module seams, and write an execution blueprint to `.work/spec.md`.
 - `skills/swe/execute` - autonomously implement `.work/spec.md` (or a direct bug task) slice-by-slice with Red-Green proof, writing `.work/evidence.md`.
 - `skills/swe/verify` - spawn fresh-context subagents to review the diff against `.work/spec.md` and architecture standards, prove bugs, and produce a 60-second approval summary.
-- `skills/swe/harden` - evaluate mistake patterns and implement user-approved prevention through API/type constraints, regression tests, custom linter rules, or structural checks.
-- `skills/swe/arch-audit` - standalone periodic audit of codebase architecture to find shallow modules, leaky boundaries, and missing guardrails.
+- `skills/swe/harden` - evaluate mistake patterns and implement user-approved prevention through executable guardrails.
+- `skills/swe/audit` - standalone periodic repository health audit covering architecture, patterns, permanent prose, and guardrails.
 
 ## Stale
 

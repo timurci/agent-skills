@@ -11,7 +11,7 @@ For the foundational assumptions, philosophy, and principles from which this sui
 Instead of one long, messy chat session where the agent tries to plan, code, review, and invent rules all at once (which causes context pollution, confirmation bias, and premature rules), each skill does **one focused job**.
 
 The skills pass work to each other through a temporary, gitignored folder in your repository called **`.work/`**:
-- **`.work/spec.md`** — The blueprint for the current task (written by `spec` or `arch-audit`, or drafted by `execute` for a direct bug/refactor task; read by `execute` and `verify`).
+- **`.work/spec.md`** — The blueprint for the current task (written by `spec` or `audit`, or drafted by `execute` for a direct bug/refactor task; read by `execute` and `verify`).
 - **`.work/evidence.md`** — The before/after proof receipts and the **60-Second Independent Verification Verdict** (written by `execute`, audited and updated by `verify`).
 - **`.work/harden-candidates.md`** — Accumulated mistake patterns across passes that might deserve permanent prevention (written by `verify`, evaluated by `harden`).
 
@@ -23,11 +23,11 @@ Because state lives on disk in `.work/`, you can run **`/new`** (clear context w
 
 | Skill | Role / Analogy | When do you run it? | What does it read? | What does it produce? | Writes app code? |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`/skill:spec`** | **The Architect & Blueprint Writer** | At the **start** of any new feature or fuzzy change. | Your prompt + existing codebase (`AGENTS.md`, `GLOSSARY.md`, `docs/adr/` if present). | Asks 1 question at a time *only* on unresolved Key Decisions → writes **`.work/spec.md`**. | **No** (Zero app code or permanent docs) |
+| **`/skill:spec`** | **The Architect & Blueprint Writer** | At the **start** of any new feature or fuzzy change. | Your prompt + existing codebase (`AGENTS.md`, `GLOSSARY.md`, `docs/adr/` if present). | Asks 1 question at a time *only* on unresolved Key Decisions → writes **`.work/spec.md`** and any approved permanent prose. | **No** (Blueprint and permanent prose only) |
 | **`/skill:execute`** | **The Autonomous Builder** | Once `.work/spec.md` is ready, or directly for an obvious small bug/refactor. | **`.work/spec.md`** + Section 5 of **`.work/evidence.md`** (if rework). | Working code + tests + runtime proof receipts in **`.work/evidence.md`**, ending in `READY_FOR_VERIFY`, `NO_OP`, or `ESCALATE`. | **Yes** (Autonomous verifiable slices) |
 | **`/skill:verify`** | **The QA Inspector & Auto-Rework Orchestrator** | After `execute` finishes, **before** you commit or merge. | `git diff` + **`.work/spec.md`** + **`.work/evidence.md`**. | Runs 2 fresh-context review subagents + full check gate → auto-dispatches a fresh `worker` subagent for up to 2 rework passes if needed → writes the **60-Second Approval Verdict** into `.work/evidence.md` and future-prevention signals into **`.work/harden-candidates.md`**. | **Orchestrates rework** (via isolated `worker` subagent when needed) |
-| **`/skill:harden`** | **The Prevention & Linting Engineer** *(Upgrades tomorrow's line)* | **Only when needed**—after `verify` records Harden Candidates or the agent struggled. | **`.work/harden-candidates.md`** + recent session friction + repo check scripts. | Ranks candidates through the Robust-vs-Stiff filter, then implements only the guardrails you select across Tiers 1–4 (API/type constraint, regression test, linter/check script, or last-resort prose). | **Guardrails only** (checks, API/type constraints, or approved Tier 4 docs) |
-| **`/skill:arch-audit`** | **The Codebase Gardener** *(Periodic health check)* | **Occasionally** (e.g., weekly or when a repo feels messy), outside daily feature work. | The whole repository structure, imports, and existing domain docs. | Ranks the top 3–4 shallow/tangled modules or pattern-polluted areas with ASCII diagrams → writes your chosen cleanup target to **`.work/spec.md`**. | **No** (Hands off to `execute`) |
+| **`/skill:harden`** | **The Prevention & Linting Engineer** *(Upgrades tomorrow's line)* | **Only when needed**—after `verify` records Harden Candidates or the agent struggled. | **`.work/harden-candidates.md`** + recent session friction + repo check scripts. | Ranks candidates through the Robust-vs-Stiff filter, then implements only the guardrails you select. Prose candidates are routed to `spec`. | **Guardrails only** |
+| **`/skill:audit`** | **The Repository Auditor** *(Periodic health check)* | **Occasionally** (e.g., weekly or when a repo feels messy), outside daily feature work. | The whole repository structure, imports, existing domain docs, and check scripts. | Ranks the top 3–4 cleanup candidates with ASCII diagrams — including permanent docs and guardrails that no longer earn their keep → writes your chosen executable cleanup target to **`.work/spec.md`**. | **No** (Hands off to `execute`; prose changes go through `spec`) |
 
 ---
 
@@ -41,6 +41,7 @@ Because state lives on disk in `.work/`, you can run **`/new`** (clear context w
    ```
    - The agent silently reads your repo first, then asks you **one question at a time** (with its recommended default in plain English) *only* on unresolved **Key Decisions**: product intent, project scope/audience calibration, and hard-to-reverse trade-offs.
    - It decides reversible module mechanics autonomously, encodes constraints into proposed types and interfaces, and writes the step-by-step blueprint to **`.work/spec.md`**.
+   - Any permanent-prose proposals follow the suite's [authoritative policy](spec/references/permanent-prose.md).
 
 2. **Build Autonomously (`execute`)**
    - *(Recommended)* Run `/new` to give the builder a clean context window.
@@ -69,7 +70,8 @@ Because state lives on disk in `.work/`, you can run **`/new`** (clear context w
    /skill:harden
    ```
    - The agent grounds and ranks the accumulated candidates, drops rules that would make the repo **stiff** instead of **robust**, and presents the surviving proposals. **You choose which proposals, if any, to implement.**
-   - For each approved proposal, it implements the highest applicable tier of the Inverted Trust Pyramid: (1) an API/type constraint, (2) a behavioral regression test, (3) a deterministic linter/check with a self-remediating error message wired into your check command, or (4) a strict last-resort update to `AGENTS.md`, `GLOSSARY.md`, or `docs/adr/`.
+   - For each approved proposal, it implements the highest applicable tier of the Inverted Trust Pyramid and wires executable checks into your check command.
+   - Prose candidates follow the [authoritative policy](spec/references/permanent-prose.md).
 
 ---
 
@@ -85,22 +87,21 @@ If a bug is already clear, you don't need `/skill:spec`:
 
 ### Workflow C: Periodic Cleanup ("Gardening")
 
-When you've shipped several features and want to make sure the architecture hasn't drifted into spaghetti:
-1. Run `/skill:arch-audit`
+When you've shipped several features and want to make sure the repository hasn't drifted into spaghetti:
+1. Run `/skill:audit`
    - The agent scans for shallow wrapper files, leaky imports and unparsed boundary data, duplicated helpers, half-finished migrations, and excuse comments.
+   - It also checks permanent prose and guardrails under the [authoritative policy](spec/references/permanent-prose.md), including whether check scripts are still wired in and still firing.
    - It shows you 3–4 high-impact cleanup candidates in plain English with ASCII before/after boundary diagrams.
-2. Pick the candidate you like → `arch-audit` writes the behavior-preserving refactoring plan to `.work/spec.md`.
-3. Run `/new` → `/skill:execute` → `/skill:verify`, then optionally `/skill:harden` if you want to lock the cleaned boundary with a deterministic check.
+2. Pick the candidate you like → `audit` writes the behavior-preserving refactoring plan to `.work/spec.md`. Prose candidates follow the [authoritative policy](spec/references/permanent-prose.md).
+3. For executable work, run `/new` → `/skill:execute` → `/skill:verify`, then optionally `/skill:harden` if you want to lock the cleaned boundary with a deterministic check.
 
 ---
 
-## 4. What Permanent Artifacts Live in Your Git Repo?
+## 4. Where the Authoritative Rules Live
 
-Following the Inverted Trust Pyramid in [`PRINCIPLES.md`](PRINCIPLES.md), most permanent guardrails live in **code, types, tests, and executable check scripts** rather than prose. Permanent prose (Tier 4) is kept strictly minimal and only added with explicit human approval:
-
-1. **Deterministic code & check guardrails (Tiers 1–3):** Strict boundary types, narrow module APIs, behavioral regression tests, and linter/check scripts (with self-remediating agent error messages) wired into a single repository check command.
-2. **`AGENTS.md` (<100 lines — Tier 4):** Strictly a short project calibration note (intent, scope, target audience) plus a navigation map (how to run your check command, where top-level folders live). Never a giant wall of rules.
-3. **`GLOSSARY.md` *(Optional — Tier 4)*:** A concise dictionary aligning human and agent on niche or domain-specific terms whose meaning differs from standard software vocabulary (without banning acceptable synonyms unless explicitly restricted by you).
-4. **`docs/adr/` *(Optional — Tier 4)*:** Short 1-page Architecture Decision Records *only* for user-approved, hard-to-reverse structural choices whose rejected alternatives (*"why we rejected X"*) cannot be expressed in code or checks.
+- [`PRINCIPLES.md`](PRINCIPLES.md) — the philosophy, Inverted Trust Pyramid, and Robust-vs-Stiff rationale.
+- [`references/permanent-prose.md`](spec/references/permanent-prose.md) — permanent-prose ownership, approval, content, ADR policy, and audit criteria.
+- [`references/spec-template.md`](spec/references/spec-template.md) — the `.work/spec.md` schema.
+- [`references/evidence-template.md`](verify/references/evidence-template.md) — the `.work/evidence.md` schema.
 
 The temporary task artifacts (`.work/spec.md`, `.work/evidence.md`, `.work/harden-candidates.md`, and any task-specific proof scripts) stay in `.work/` (gitignored). Delete them once the task and any desired hardening are complete.

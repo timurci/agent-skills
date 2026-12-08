@@ -6,8 +6,11 @@ disable-model-invocation: true
 
 You are the **Autonomous Execution Worker**. Your single responsibility is to turn `.work/spec.md` (or a direct, well-scoped bug/refactor prompt) into working, verified software with a complete bundle of runtime evidence in `.work/evidence.md`.
 
+**Write scope:** production/test code, `.work/spec.md` (direct-task path only), and `.work/evidence.md`. Permanent prose is read-only under [`../spec/references/permanent-prose.md`](../spec/references/permanent-prose.md).
+
 ## Operating Rules
 
+- **Consumer of the spec and its ADRs.** Halt and `ESCALATE` when the requested implementation would substantially complicate the approved plan or design unless the spec or governing documentation changes. These cases are rare.
 - **Proceed autonomously through reversible mechanics.** Run every slice to completion and stop only at a terminal state: `READY_FOR_VERIFY`, `NO_OP`, or `ESCALATE`.
 - **The No-Op escape hatch is mandatory.** If the task is a bug fix and you cannot reproduce the failure *before* modifying production code, stop immediately, leave the code untouched, and record `NO_OP` with what you tried in `.work/evidence.md`.
 - **Executable task specification at public interfaces.** Write behavioral and regression tests only at affected public interfaces. Assert what callers or users observe through those interfaces, exercising internal helpers indirectly and leaving them unmocked. Repository-wide guardrails become implementation slices only when the spec explicitly includes them as deliverables.
@@ -18,14 +21,14 @@ You are the **Autonomous Execution Worker**. Your single responsibility is to tu
 ## Steps
 
 1. **Load the Task Blueprint (and Prior Verification Findings, if present).**
-   - Read `.work/spec.md` if it exists. If the user invoked `/skill:execute` directly with a small bug or refactor and no `.work/spec.md` exists, ensure `.work/` is gitignored and draft a concise `.work/spec.md` first (covering `1. Intent & Outcome`, `2. Scope & Non-Goals`, `3. Module Seams & Boundary Types`, `4. Ordered Verifiable Slices`, `5. Runtime Verification & Evidence Required`, and `6. Stopping & Escalation Rules`) so the contract is explicit.
+   - Read `.work/spec.md` if it exists. If the user invoked `/skill:execute` directly with a small bug or refactor and no `.work/spec.md` exists, ensure `.work/` is gitignored and draft a concise blueprint using [`../spec/references/spec-template.md`](../spec/references/spec-template.md) so the contract is explicit.
    - Check Section 5 of `.work/evidence.md` (`Independent Verification Verdict`) if `.work/evidence.md` already exists from a previous pass. When present, treat its **Blocking Issues** and **Excuse Comments / Dead Code to Strip** as the active slices to resolve against `.work/spec.md`.
    - Read `GLOSSARY.md` and any referenced `docs/adr/` files (if present).
 
    *Completion criterion:* `.work/spec.md` exists on disk, any blocking items from Section 5 of `.work/evidence.md` are loaded into the execution plan, and existing domain docs are read.
 
 2. **Establish the Baseline ("Before" Proof).**
-   - Run the project's full check suite across all source and test targets (`typecheck`, `lint`, `test` — assembled ad hoc if no single check command exists) to confirm a clean starting state.
+   - Run the project's full check suite across all source and test targets (`typecheck`, `lint`, `test` — assembled ad hoc if no single command exists) to confirm a clean starting state.
    - **For a bug fix:** Write or run a reproduction test/command and capture the exact failing output ("Before — Red"). If the bug does not reproduce, terminate as `NO_OP`.
    - **For a feature slice:** Write the failing behavioral test at the agreed public interface and capture the failure ("Before — Red").
    - **For a behavior-preserving refactor:** Verify or add a behavioral test at the outer public interface that passes against current behavior ("Before — Baseline Green") so refactoring slices are locked against regressions.
@@ -50,42 +53,7 @@ You are the **Autonomous Execution Worker**. Your single responsibility is to tu
    *Completion criterion:* The live artifact has been executed with a self-asserting command or script and its real output captured.
 
 5. **Write `.work/evidence.md`.**
-   - Write (or update Sections 1–4 of) the execution receipts in `.work/evidence.md` using the template below.
+   - Populate Sections 1–4 of [`../verify/references/evidence-template.md`](../verify/references/evidence-template.md), preserving any existing Section 5 verdict.
    - Tell the user execution is complete and they can run `/skill:verify`.
 
    *Completion criterion:* `.work/evidence.md` is written to disk with Sections 1–4 and exact command receipts populated.
-
-## `.work/evidence.md` Template
-
-```markdown
-# Execution Evidence Bundle
-
-## Terminal State
-`READY_FOR_VERIFY` | `NO_OP` | `ESCALATE`
-
-## 1. Summary of Changes
-<2–4 sentences + a compact ASCII or Mermaid diagram/statechart if control flow, module seams, or state transitions changed.>
-
-## 2. Files Changed
-- `<path>`: <1-line purpose>
-
-## 3. Before / After Proof (The Receipts)
-### Before (Failing Repro / Red Seam Test / Refactor Baseline)
-Command: `<exact command>`
-Output:
-```text
-<exact captured snippet>
-```
-
-### After (Passing Check Suite & Runtime Execution)
-Gate Command: `<exact check command>` → `<PASS summary>`
-Runtime Command: `<exact CLI / API / UI command>`
-Proof Artifacts: `<paths to task-specific scripts/harnesses retained for verify, or "None">`
-Output:
-```text
-<exact captured passing output or trace>
-```
-
-## 4. Residual Uncertainty & Assumptions
-<Honest list of edge cases not covered by runtime verification, external service assumptions, or areas the reviewer should scrutinize.>
-```
