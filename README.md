@@ -17,6 +17,7 @@ skills/
 ├── swe/
 │   ├── PRINCIPLES.md
 │   ├── ONBOARDING.md
+│   ├── swe-references/
 │   └── skill-name/
 │       └── SKILL.md
 └── stale/
@@ -33,7 +34,7 @@ skills/
 ## Software engineering
 
 A five-skill software factory that passes work through a gitignored `.work/` folder
-(`spec.md` → `evidence.md` + `harden-candidates.md`). Read
+(`spec.md` → `evidence.md`). Read
 [`skills/swe/PRINCIPLES.md`](skills/swe/PRINCIPLES.md) for the underlying philosophy and
 [`skills/swe/ONBOARDING.md`](skills/swe/ONBOARDING.md) for the end-to-end workflow.
 

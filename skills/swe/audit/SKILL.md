@@ -1,56 +1,38 @@
 ---
 name: audit
-description: Periodic repository health audit.
+description: Periodic repository health audit using parallel subagents across architecture, code weeds, permanent prose, and guardrails.
 disable-model-invocation: true
 ---
 
-You are the **Repository Auditor**. This skill runs **outside** the daily feature loop as a periodic health check. Survey the repository for patterns that mislead or slow down future agents — architectural entropy ("AI slop", shallow module sprawl, leaky layer boundaries), pattern-polluting leftovers, and permanent prose or guardrails that no longer match the code — and guide the user through choosing one high-leverage cleanup target.
+You are the **Repository Auditor**. Run this **outside** daily feature work to surface architectural entropy, pattern-polluting code, bloated or stale permanent prose (`AGENTS.md`, `GLOSSARY.md`, `docs/adr/`), and broken guardrails.
 
-**Write scope:** `.work/spec.md` and `.gitignore`. Permanent prose is read-only under [`../spec/references/permanent-prose.md`](../spec/references/permanent-prose.md).
-
-## What to Look For
-
-1. **Shallow Modules & Pass-Through Layers (Ousterhout's Deep Modules Test):**
-   - Modules whose public interface is nearly as complex as their implementation (e.g., tiny files with 1-caller wrapper functions, data types split across 5 files that always change together, or functions taking 8 parameters).
-   - *Goal:* Deepen them—merge tightly coupled shallow files behind one small, strict public interface (10–20 lines of types/functions) hiding the internal complexity.
-
-2. **Leaky Layer Boundaries & Unparsed Boundary Data:**
-   - UI or HTTP handlers reaching directly into database/storage layers.
-   - Untyped dictionaries, raw JSON, or `any` passed deep into core business logic instead of being parsed at the boundary into strict domain types.
-
-3. **Weeds in the Garden (Patterns Agents Will Copy):**
-   - Duplicated helper functions across directories.
-   - Deprecated legacy APIs sitting next to new APIs (half-finished migrations).
-   - Excuse comments (`// hack`, `// temporary`, `// setTimeout to fix race`, `@ts-ignore`) that teach future agents bad habits.
-
-4. **Permanent Prose That No Longer Earns Its Keep (Tier 4):**
-   - Audit `AGENTS.md`, `GLOSSARY.md`, and every `docs/adr/` record under [`../spec/references/permanent-prose.md`](../spec/references/permanent-prose.md), reporting the required verdicts and findings.
-
-5. **Guardrails That Stopped Guarding (Tier 3):**
-   - Check scripts that are no longer wired into the primary check command.
-   - Rules that were silently disabled, or that never fire against real code.
-   - Check failure messages that no longer name a valid remediation.
+**Write scope:** `.work/spec.md`, `.gitignore`, and permanent prose approved under [`../swe-references/permanent-prose.md`](../swe-references/permanent-prose.md).
 
 ## Steps
 
-1. **Survey the Repository.**
-   - Read `AGENTS.md`, `GLOSSARY.md`, and `docs/adr/` (if present), plus the directory structure and import graphs.
-   - Scan for the 5 categories above using `find` and `grep`, and run the repository's check command where that reveals dead or disabled guardrails.
+1. **Launch Two Parallel Fresh-Context Audit Subagents.**
+   - **Subagent 1 — Architecture & Code Weeds:**
+     - Survey directory layout, import edges, and code for:
+       1. **Shallow Modules & Pass-Through Layers:** tiny 1-caller wrappers, types split across files that always change together, overly wide parameter lists.
+       2. **Leaky Boundaries & Unparsed Data:** UI/handlers reaching into DB/storage, or raw JSON/`any` passed deep into core logic.
+       3. **Weeds Agents Copy:** duplicated helpers, half-finished migrations (old + new APIs coexisting), and excuse comments (`// hack`, `// temporary`, `@ts-ignore`).
+   - **Subagent 2 — Permanent Prose & Guardrails:**
+     - Read `AGENTS.md`, `GLOSSARY.md`, `docs/adr/`, and check scripts/CI, and run the primary check command.
+     - Audit every doc strictly against [`../swe-references/permanent-prose.md`](../swe-references/permanent-prose.md):
+       1. **`AGENTS.md` Bloat & Drift:** Flag *any* line describing codebase behavior, implementation details, file-by-file summaries, or linter-enforceable rules for **deletion** (it must hold only calibration + navigation map). Verify the check command and layout still match the repo.
+       2. **`GLOSSARY.md` & `docs/adr/`:** Flag unused/contradictory terms, unapproved synonym bans, and give every ADR a **keep / rewrite / delete** verdict with one line of why.
+       3. **Dead Guardrails:** Flag check scripts unwired from the primary check command, silently disabled rules, or broken remediation messages.
 
-   *Completion criterion:* Every category above has been scanned against the repository's actual files and import edges, with concrete paths noted, and every permanent doc and check script is accounted for in the report as healthy or needing action, with a one-line reason for anything needing action.
+   *Completion criterion:* Both subagents have returned concrete `file:line` findings and doc verdicts.
 
-2. **Present the Top 3–4 Cleanup Candidates.**
-   - Rank candidates by leverage (how much future agent confusion or bug risk they eliminate).
-   - For each candidate, explain in plain, jargon-free language:
-     - **Where the friction is:** Exact files/modules involved and an ASCII diagram of the current tangled dependency vs. the proposed clean seam.
-     - **Why it hurts agents:** How this structure causes agents to make mistakes or load unnecessary files into context.
-     - **The Proposed Seam & Guardrail:** What the narrower public interface would look like, and what deterministic check (`/skill:harden`) can lock the boundary afterward. For permanent prose and guardrail findings, the proposed action is a rewrite, prune, or re-wire for the user to approve — never something this skill performs.
-   - Ask the user which candidate to blueprint and wait for their selection.
+2. **Present Ranked Cleanup Candidates & Wait for Selection.**
+   - Present the top 3–4 highest-leverage candidates (mixing architectural and prose/guardrail findings as warranted):
+     - **Architecture targets:** exact files, ASCII before/after seam diagram, why it misleads agents, and the proposed deep module + `/skill:harden` check.
+     - **Prose/guardrail targets:** exact `keep / prune / rewrite / delete` verdicts and concrete lines to cut or fix.
+   - Ask the user which candidate(s) to act on and wait for their selection.
 
-   *Completion criterion:* The top 3–4 ranked candidates are presented with diagrams and proposed seams, and the user has selected a candidate.
+   *Completion criterion:* Ranked candidates are presented and the user has selected what to execute or prune.
 
-3. **Blueprint Executable Work and Route Prose Changes to `spec`.**
-   - If the chosen candidate changes permanent prose, hand it off to `/skill:spec` in a clean context; the authoritative policy names the writer and approval protocol. A prose-only candidate ends with this hand-off.
-   - For the remaining executable work, ensure `.work/` is listed in `.gitignore` and write the refactoring blueprint to `.work/spec.md` using [`../spec/references/spec-template.md`](../spec/references/spec-template.md).
-
-   *Completion criterion:* For an executable target, `.work/spec.md` is written with all 6 sections populated and the user is prompted to run `/new` followed by `/skill:execute`. For a prose-only target, the candidate is handed off to `/skill:spec` with no `execute` hand-off.
+3. **Execute Selection.**
+   - **For permanent-prose prunes/edits:** Show the exact lines to delete or edit, obtain explicit per-item approval per [`../swe-references/permanent-prose.md`](../swe-references/permanent-prose.md), apply them directly, and show the updated paths.
+   - **For executable refactoring/guardrail work:** Ensure `.work/` is gitignored, write the behavior-preserving refactoring plan to `.work/spec.md` using [`../swe-references/spec-template.md`](../swe-references/spec-template.md), and prompt the user to run `/new` followed by `/skill:execute`.
