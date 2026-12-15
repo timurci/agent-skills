@@ -1,8 +1,11 @@
 # Personal Software Factory — Onboarding
 
-The `swe/` suite splits software development into **5 single-responsibility skills** that hand off via a gitignored **`.work/`** folder so you can `/new` (fresh context) between phases:
-- **`.work/spec.md`** — Task blueprint (written by `spec` or `audit`, or drafted by `execute` for a direct bug/refactor).
-- **`.work/evidence.md`** — Before/after receipts, the **60-Second Verification Verdict**, and any `Harden Candidates` (Sections 1–4 by `execute`, Section 5 by `verify`).
+The `swe/` suite splits software development into **5 single-responsibility skills** that hand off via a gitignored **`.work/`** folder so you can `/new` (fresh context) between phases, separating **cross-agent handoff artifacts** from **compact phase memory**:
+- **Handoff & feedback artifacts:**
+  - **`.work/spec.md`** — Task blueprint written only by `spec` or `audit`; `execute` and `verify` are read-only consumers of this file.
+  - **`.work/evidence.md`** — Current before/after receipts, the **60-Second Verification Verdict**, and any `Harden Candidates` (Sections 1–4 by `execute`, Section 5 by `verify`).
+- **Compact phase memory (`.work/run/`):**
+  - **`.work/run/execute-memory.md`** & **`.work/run/verify-memory.md`** — Pruned, fact-level continuity across `/new` passes (pass count, bug-repro status, contract tests, cleared slices, dead ends), alongside `.work/run/base` and `.work/run/pre-impl.tree`.
 
 For the underlying philosophy, read [`PRINCIPLES.md`](PRINCIPLES.md).
 
@@ -10,9 +13,9 @@ For the underlying philosophy, read [`PRINCIPLES.md`](PRINCIPLES.md).
 
 | Skill | Role | When | Output |
 | :--- | :--- | :--- | :--- |
-| **`/skill:spec`** | Architect | Start of a feature or fuzzy change | Interviews 1 question at a time on Key Decisions → `.work/spec.md` |
-| **`/skill:execute`** | Autonomous Builder | After `spec`, or directly for a clear bug/refactor | Red/Green slices + runtime proof → `.work/evidence.md` (`READY_FOR_VERIFY` / `NO_OP` / `ESCALATE`) |
-| **`/skill:verify`** | QA & Rework Orchestrator | Before committing/merging | 2 parallel fresh-context reviewers + full gate + up to 2 auto-rework passes → Section 5 verdict in `.work/evidence.md` |
+| **`/skill:spec`** | Architect | Start of a feature or fuzzy change | Interviews 1 question at a time on Key Decisions → `.work/spec.md` (clears stale `.work/run/` & `evidence.md`) |
+| **`/skill:execute`** | Autonomous Execution Orchestrator | After `spec`, or a direct clear bug/refactor prompt | Red/Green slices + `.work/run/execute-memory.md` + runtime proof → `.work/evidence.md` (`READY_FOR_VERIFY` / `NO_OP` / `ESCALATE`) |
+| **`/skill:verify`** | QA & Verdict Auditor | Before committing/merging | 2 parallel fresh-context reviewers + full gate + `.work/run/verify-memory.md` → Section 5 verdict in `.work/evidence.md` |
 | **`/skill:harden`** | Prevention Engineer | Only when `verify` flags `Harden Candidates` | Filters Robust vs. Stiff, implements user-approved Tiers 1–3 checks |
 | **`/skill:audit`** | Repository Auditor | Periodically outside feature work | 2 parallel subagents (architecture/weeds + permanent prose/guardrails) → prunes prose or writes `.work/spec.md` |
 
@@ -26,3 +29,5 @@ If you symlink each skill individually into `~/.agents/skills/` (e.g., `~/.agent
 - [`swe-references/permanent-prose.md`](swe-references/permanent-prose.md) — `AGENTS.md`, `GLOSSARY.md`, and ADR policy.
 - [`swe-references/spec-template.md`](swe-references/spec-template.md) — `.work/spec.md` schema.
 - [`swe-references/evidence-template.md`](swe-references/evidence-template.md) — `.work/evidence.md` schema.
+- [`swe-references/execute-memory-template.md`](swe-references/execute-memory-template.md) — `.work/run/execute-memory.md` schema.
+- [`swe-references/verify-memory-template.md`](swe-references/verify-memory-template.md) — `.work/run/verify-memory.md` schema.

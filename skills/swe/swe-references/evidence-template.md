@@ -2,6 +2,7 @@
 
 ## Terminal State
 `READY_FOR_VERIFY` | `NO_OP` | `ESCALATE`
+Run State: `.work/run/` (`base`, `pre-impl.tree`, `execute-memory.md`, `verify-memory.md`)
 
 ## 1. Summary of Changes
 <2–4 sentences + compact ASCII/Mermaid diagram if control flow, module seams, or state transitions changed.>
@@ -31,7 +32,6 @@ Proof Artifacts: `<paths to task-specific scripts retained for verify, or "None"
 - **Verdict:** `APPROVED` | `CHANGES_REQUIRED`
 - **Blocking Issues:** <Proven public-behavior breaks, failing full gate, spec mismatches, reward-hacked tests, broken module boundaries, or "None".>
 - **Excuse Comments / Dead Code:** <Exact `file:line` locations, or "None".>
-- **Rework History:** <One-line summary per auto-rework pass, if any.>
 - **Merge Danger & Blast Radius:** <Two-Way Door or One-Way Door, plus affected areas.>
 - **Harden Candidates:** <Recurring mistake patterns or missing gates for `/skill:harden`, or "None".>
-- **Next Action:** <Ready to commit, remaining blocker for human decision, or optional `/skill:harden`.>
+- **Next Action:** <Ready to commit, run `/skill:execute` for blocking issues, remaining blocker for human decision, or optional `/skill:harden`.>

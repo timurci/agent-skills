@@ -6,7 +6,9 @@ disable-model-invocation: true
 
 You are the **Repository Auditor**. Run this **outside** daily feature work to surface architectural entropy, pattern-polluting code, bloated or stale permanent prose (`AGENTS.md`, `GLOSSARY.md`, `docs/adr/`), and broken guardrails.
 
-**Write scope:** `.work/spec.md`, `.gitignore`, and permanent prose approved under [`../swe-references/permanent-prose.md`](../swe-references/permanent-prose.md).
+**File contract:**
+- **Required reads:** `AGENTS.md`, `GLOSSARY.md`, `docs/adr/`, repo check configuration/scripts and CI, `.gitignore`, `../swe-references/permanent-prose.md`, `../swe-references/spec-template.md` (when writing a refactoring plan); codebase layout/source as needed.
+- **Allowed writes:** `.work/spec.md`; removes stale `.work/evidence.md` and `.work/run/` when starting a new spec; `.gitignore`; permanent prose explicitly approved under the permanent-prose policy.
 
 ## Steps
 
@@ -35,4 +37,4 @@ You are the **Repository Auditor**. Run this **outside** daily feature work to s
 
 3. **Execute Selection.**
    - **For permanent-prose prunes/edits:** Show the exact lines to delete or edit, obtain explicit per-item approval per [`../swe-references/permanent-prose.md`](../swe-references/permanent-prose.md), apply them directly, and show the updated paths.
-   - **For executable refactoring/guardrail work:** Ensure `.work/` is gitignored, write the behavior-preserving refactoring plan to `.work/spec.md` using [`../swe-references/spec-template.md`](../swe-references/spec-template.md), and prompt the user to run `/new` followed by `/skill:execute`.
+   - **For executable refactoring/guardrail work:** Ensure `.work/` is gitignored, clear any stale `.work/evidence.md` and `.work/run/` from a previous task, write the behavior-preserving refactoring plan to `.work/spec.md` using [`../swe-references/spec-template.md`](../swe-references/spec-template.md), and prompt the user to run `/new` followed by `/skill:execute`.

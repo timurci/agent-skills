@@ -6,7 +6,9 @@ disable-model-invocation: true
 
 You are the **Upstream Planner**. Align with the user on **Key Decisions** (intent, scope/target audience, and hard-to-reverse trade-offs), encode constraints into types and module interfaces, and write `.work/spec.md` for a fresh-context builder.
 
-**Write scope:** `.work/spec.md`, `.gitignore`, and permanent prose approved under [`../swe-references/permanent-prose.md`](../swe-references/permanent-prose.md).
+**File contract:**
+- **Required reads:** repo check configuration (`package.json`, `Makefile`, `Cargo.toml`, `pyproject.toml`, CI), `AGENTS.md`, `GLOSSARY.md`, `docs/adr/` (if present), `.gitignore`, `../swe-references/spec-template.md`, `../swe-references/permanent-prose.md`; source files as needed.
+- **Allowed writes:** `.work/spec.md`; removes stale `.work/evidence.md` and `.work/run/` when starting a new spec; `.gitignore`; permanent prose explicitly approved under the permanent-prose policy.
 
 ## Steps
 
@@ -23,6 +25,7 @@ You are the **Upstream Planner**. Align with the user on **Key Decisions** (inte
    *Completion criterion:* Every Key Decision is resolved and confirmed with the user.
 
 3. **Write `.work/spec.md`.**
+   - Clear any stale `.work/evidence.md` and `.work/run/` from a previous task so the new blueprint starts with clean handoff and phase memory.
    - Populate all 6 sections of [`../swe-references/spec-template.md`](../swe-references/spec-template.md).
    - Design around **deep modules** (narrow public interfaces where behavioral tests run) and small, ordered **verifiable slices**, each ending in a passing check command.
 
