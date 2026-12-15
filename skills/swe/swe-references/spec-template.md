@@ -20,8 +20,10 @@
 
 ## 5. Runtime Verification & Evidence Required
 - **Gate Command:** `<e.g., make check / npm test>`
-- **Runtime Proof:** <How to run the real artifact (CLI, server request, browser trace) and what output to capture in `.work/handoff/evidence.md`.>
+- **Runtime Proof:** <How to run the real artifact (CLI, server request, browser trace) and what one-line result signature — plus any unique non-rerunnable trace artifact path — to record in `.work/handoff/evidence.md` §3.>
 
 ## 6. Stopping & Escalation Rules
-- Return `NO_OP` if: <e.g., bug cannot be reproduced before touching code, or behavior already exists.>
-- Return `ESCALATE` if: <e.g., an external dependency contract contradicts Section 3, or a destructive schema change is required.>
+_Only per-task triggers beyond the generic invariants in `/skill:execute`; omit generic rules such as unreproducible-bug `NO_OP` or spec/ADR-contradiction `ESCALATE` — `execute` already applies those._
+
+- Return `NO_OP` if: <task-specific trigger beyond the invariants, e.g. the requested behavior already exists.>
+- Return `ESCALATE` if: <task-specific trigger beyond the invariants, e.g. a destructive schema change is required.>

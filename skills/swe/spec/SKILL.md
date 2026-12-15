@@ -15,7 +15,7 @@ You are the **Upstream Planner**. Align with the user on **Key Decisions** (inte
   - source files as needed
 - **Allowed writes:**
   - `.work/handoff/spec.md`
-  - clear stale `.work/handoff/evidence.md`, `.work/handoff/verdict.md`, `.work/memory/` and `.work/run/` — when starting a new spec
+  - clear stale `.work/handoff/evidence.md`, `.work/handoff/verdict.md`, `.work/handoff/harden-candidates.md`, `.work/memory/` and `.work/run/` — when starting a new spec
   - `.gitignore`
   - permanent prose — explicitly approved under the permanent-prose policy
 
@@ -34,7 +34,7 @@ You are the **Upstream Planner**. Align with the user on **Key Decisions** (inte
    *Completion criterion:* Every Key Decision is resolved and confirmed with the user.
 
 3. **Write `.work/handoff/spec.md`.**
-   - Clear any stale `.work/handoff/evidence.md`, `.work/handoff/verdict.md`, `.work/memory/` and `.work/run/` from a previous task so the new blueprint starts with clean handoff and phase memory.
+   - Clear any stale `.work/handoff/evidence.md`, `.work/handoff/verdict.md`, `.work/handoff/harden-candidates.md`, `.work/memory/` and `.work/run/` from a previous task so the new blueprint starts with clean handoff and phase memory.
    - Populate all 6 sections of [`../swe-references/spec-template.md`](../swe-references/spec-template.md).
    - Design around **deep modules** (narrow public interfaces where behavioral tests run) and small, ordered **verifiable slices**, each ending in a passing check command.
 

@@ -34,14 +34,16 @@ skills/
 ## Software engineering
 
 A five-skill software factory that passes work through a gitignored `.work/handoff/` folder
-(`spec.md` → `evidence.md` → `verdict.md`). Read
-[`skills/swe/PRINCIPLES.md`](skills/swe/PRINCIPLES.md) for the underlying philosophy and
+(`spec.md` → `evidence.md` → `verdict.md`, with `verify` also writing `harden-candidates.md`
+for `harden`). Read
+[`skills/swe/PRINCIPLES.md`](skills/swe/PRINCIPLES.md) for the underlying philosophy,
+[`skills/swe/INVARIANTS.md`](skills/swe/INVARIANTS.md) for non-obvious suite conventions, and
 [`skills/swe/ONBOARDING.md`](skills/swe/ONBOARDING.md) for the end-to-end workflow.
 
 - `skills/swe/spec` - interview to resolve ambiguity, align on project calibration and module seams, and write an execution blueprint to `.work/handoff/spec.md`.
 - `skills/swe/execute` - autonomously implement `.work/handoff/spec.md` (or a direct bug task) slice-by-slice with Red-Green proof, writing `.work/handoff/evidence.md`.
-- `skills/swe/verify` - spawn fresh-context subagents to review the diff against `.work/handoff/spec.md` and architecture standards, prove bugs, and produce a 60-second approval summary in `.work/handoff/verdict.md`.
-- `skills/swe/harden` - evaluate mistake patterns and implement user-approved prevention through executable guardrails.
+- `skills/swe/verify` - spawn fresh-context subagents to review the diff against `.work/handoff/spec.md` and architecture standards, prove bugs, produce a 60-second approval summary in `.work/handoff/verdict.md`, and record recurring mistake patterns in `.work/handoff/harden-candidates.md`.
+- `skills/swe/harden` - evaluate the mistake patterns in `.work/handoff/harden-candidates.md` and implement user-approved prevention through executable guardrails.
 - `skills/swe/audit` - standalone periodic repository health audit covering architecture, patterns, permanent prose, and guardrails.
 
 ## Stale
