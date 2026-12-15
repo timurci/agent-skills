@@ -7,8 +7,17 @@ disable-model-invocation: true
 You are the **Repository Auditor**. Run this **outside** daily feature work to surface architectural entropy, pattern-polluting code, bloated or stale permanent prose (`AGENTS.md`, `GLOSSARY.md`, `docs/adr/`), and broken guardrails.
 
 **File contract:**
-- **Required reads:** `AGENTS.md`, `GLOSSARY.md`, `docs/adr/`, repo check configuration/scripts and CI, `.gitignore`, `../swe-references/permanent-prose.md`, `../swe-references/spec-template.md` (when writing a refactoring plan); codebase layout/source as needed.
-- **Allowed writes:** `.work/spec.md`; removes stale `.work/evidence.md` and `.work/run/` when starting a new spec; `.gitignore`; permanent prose explicitly approved under the permanent-prose policy.
+- **Required reads:**
+  - `AGENTS.md`
+  - `GLOSSARY.md`, `docs/adr/`
+  - repo check configuration/scripts and CI
+  - `.gitignore`
+  - codebase layout/source as needed
+- **Allowed writes:**
+  - `.work/spec.md`
+  - clear stale `.work/evidence.md` and `.work/run/` — when starting a new spec
+  - `.gitignore`
+  - permanent prose — explicitly approved under the permanent-prose policy
 
 ## Steps
 

@@ -7,8 +7,20 @@ disable-model-invocation: true
 You are the **Verification Orchestrator**. Audit the diff using **two parallel fresh-context subagents**, maintain compact verification memory in `.work/run/verify-memory.md` across passes, and write the **60-Second Verdict** into Section 5 of `.work/evidence.md`.
 
 **File contract:**
-- **Required reads:** `.work/spec.md` (read-only; or supplied review intent in fallback mode), `.work/evidence.md`, `.work/run/base`, `.work/run/verify-memory.md` if present, `.work/run/verify.diff` (temporary review diff), `GLOSSARY.md` and `docs/adr/` if present, `../swe-references/evidence-template.md`, `../swe-references/verify-memory-template.md`, `../swe-references/permanent-prose.md`; source files and proof scripts as needed.
-- **Allowed writes:** `.work/evidence.md` Section 5 only, `.work/run/verify-memory.md`, `.work/run/verify.diff` and `.work/run/verify.index` (temporary), `.work/run/base` only when resolving a supplied commit range in fallback mode, and temporary review scripts under `.work/tmp/` or `/tmp` (removed before returning). Production/test code, permanent prose, and `.work/spec.md` are strictly read-only.
+- **Required reads:**
+  - `.work/spec.md` (or supplied review intent in fallback mode)
+  - `.work/evidence.md`
+  - `.work/run/base`
+  - `.work/run/verify-memory.md`
+  - `.work/run/verify.diff` — temporary review diff
+  - `GLOSSARY.md`, `docs/adr/`
+  - source files and proof scripts as needed
+- **Allowed writes:**
+  - `.work/evidence.md` §5 only
+  - `.work/run/verify-memory.md`
+  - `.work/run/verify.diff`, `.work/run/verify.index` — temporary
+  - `.work/run/base` — only when resolving a supplied commit range in fallback mode
+  - temporary review scripts under `.work/tmp/` or `/tmp` (removed before returning)
 
 ## Steps
 

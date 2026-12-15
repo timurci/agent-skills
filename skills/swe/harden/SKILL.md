@@ -7,8 +7,17 @@ disable-model-invocation: true
 You are the **Prevention & Linting Engineer**. Evaluate observed mistake patterns from Section 5 of `.work/evidence.md` (`Harden Candidates`) or specific documented session friction, filter out rules that make the repo stiff, and implement only what the user approves.
 
 **File contract:**
-- **Required reads:** `.work/evidence.md` Section 5 (if present), recent commits, repo check configuration/scripts (`package.json`, `Makefile`, CI), `../swe-references/permanent-prose.md`; source files and current violations as needed.
-- **Allowed writes:** approved API/type constraints, regression tests, check scripts wired into the primary check command, fixes to existing violations, and permanent prose explicitly approved under the permanent-prose policy. Workflow artifacts under `.work/` are read-only.
+- **Required reads:**
+  - `.work/evidence.md` §5
+  - recent commits
+  - repo check-command configuration (`package.json`, `Makefile`, CI)
+  - source files and current violations as needed
+- **Allowed writes:**
+  - approved API/type constraints
+  - regression tests
+  - linter rules/checks wired into the primary check command
+  - fixes to existing violations
+  - permanent prose — explicitly approved under the permanent-prose policy
 
 ## Inverted Trust Pyramid & Robust-vs-Stiff Filter
 
@@ -16,7 +25,7 @@ Prefer the highest applicable deterministic tier:
 
 1. **Types & Module APIs** (make invalid states unrepresentable at module boundaries).
 2. **Behavioral Regression Tests** (assert observable behavior at public interfaces).
-3. **Linters & Structural Checks** (existing linter rule or a 15–40 line script in `scripts/checks/` wired into the main check command, printing a self-remediating error: what failed, why, and what to use instead).
+3. **Linters & Structural Checks** (an existing linter rule, or a custom linter check: a 15–40 line script in `scripts/checks/` wired into the main check command, printing a self-remediating error: what failed, why, and what to use instead).
 4. **Permanent Prose** (last resort only; must pass [`../swe-references/permanent-prose.md`](../swe-references/permanent-prose.md)).
 
 Drop any candidate that **makes the repo stiff** (calcifies incidental details, blocks valid refactoring, or over-promotes a one-off correction) rather than **robust** (protects a real invariant or boundary).
@@ -24,7 +33,7 @@ Drop any candidate that **makes the repo stiff** (calcifies incidental details, 
 ## Steps
 
 1. **Inspect Sources & Ground Candidates.**
-   - Read `.work/evidence.md` Section 5 (if present), recent commits/session friction, and the repo's check scripts (`package.json`, `Makefile`, CI). Note if no unified check command exists (automatically Priority #1).
+   - Read `.work/evidence.md` Section 5 (if present), recent commits/session friction, and the repo's check-command configuration (`package.json`, `Makefile`, CI). Note if no unified check command exists (automatically Priority #1).
    - **Admission rule:** Keep only candidates grounded in an observed occurrence—a review finding with `file:line`/command output, an evidence Section 5 entry, or a specific documented friction event; drop any other candidate with a one-line reason.
    - Ground every admitted candidate against `HEAD` (`grep`/command output or original `file:line`), collapse overlaps (noting recurrence), and drop false positives or stiff rules with a one-line reason.
 
@@ -39,5 +48,5 @@ Drop any candidate that **makes the repo stiff** (calcifies incidental details, 
    *Completion criterion:* Grounded proposals are presented and the user has approved specific items.
 
 3. **Implement, Prove, Clean, and Wire.**
-   - Implement approved Tiers 1–3, **temporarily verify** each rejects/detects its target failure (and prints the remediation message for Tier 3), fix existing codebase violations so future agents don't copy them, and wire checks into the primary check command.
+   - Implement approved Tiers 1–3, **temporarily verify** each rejects/detects its target failure (and prints the remediation message for Tier 3), fix existing codebase violations so future agents don't copy them, and wire linter rules/checks into the primary check command.
    - Apply only explicitly approved permanent-prose changes under `../swe-references/permanent-prose.md`, and confirm the full check suite passes green.

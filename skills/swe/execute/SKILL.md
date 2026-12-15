@@ -7,8 +7,17 @@ disable-model-invocation: true
 You are the **Autonomous Execution Orchestrator**. Turn `.work/spec.md` (or a direct, well-scoped bug/refactor prompt) into working, verified software by running a fresh-context **Test Writer** subagent, then a fresh-context **Implementer** subagent, maintaining compact phase memory in `.work/run/execute-memory.md`, and recording cross-agent outcome evidence in `.work/evidence.md`.
 
 **File contract:**
-- **Required reads:** `.work/spec.md` (read-only; or the direct bug/refactor prompt when no spec exists), `.work/evidence.md` (existing Section 5 for pass classification, continuation feedback, and preserving on update), `.work/run/execute-memory.md` and `.work/run/base` (when present), `.work/run/verify-memory.md` (if present), `GLOSSARY.md` and referenced `docs/adr/` files (if present), `../swe-references/evidence-template.md`, `../swe-references/execute-memory-template.md`, `../swe-references/permanent-prose.md`; source files as needed.
-- **Allowed writes:** `.work/evidence.md` Sections 1–4 only (preserving Section 5; clears stale `.work/evidence.md` on Pass 1), `.work/run/` (`base`, `execute-memory.md`, `pre-impl.tree`, temporary indexes/deltas; clears stale `.work/run/` on Pass 1), `.work/scripts/`; production/test code only via subagents (except test-contract rollback on `ESCALATE`). Permanent prose is read-only, and `.work/spec.md` is strictly read-only.
+- **Required reads:**
+  - `.work/spec.md` (or direct task prompt if none)
+  - `.work/evidence.md` §5 — pass classification, continuation feedback
+  - `.work/run/execute-memory.md`, `.work/run/base`
+  - `GLOSSARY.md`, referenced `docs/adr/`
+  - source files as needed
+- **Allowed writes:**
+  - `.work/evidence.md` §§1–4 (preserve §5; clear stale on Pass 1)
+  - `.work/run/` (`base`, `execute-memory.md`, `pre-impl.tree`, temp indexes/deltas; clear stale on Pass 1)
+  - `.work/scripts/`
+  - production/test code via subagents only (test-contract rollback on `ESCALATE`)
 
 ## Invariants
 
@@ -30,7 +39,7 @@ You are the **Autonomous Execution Orchestrator**. Turn `.work/spec.md` (or a di
        - Clear stale `.work/evidence.md` and `.work/run/`, record the base commit without printing it (`mkdir -p .work/run && git rev-parse --verify "HEAD^{commit}" > .work/run/base`), and initialize `.work/run/execute-memory.md` at `Pass: 1` per [`../swe-references/execute-memory-template.md`](../swe-references/execute-memory-template.md).
      - **Continuation Pass (`Pass > 1`)** — `.work/run/execute-memory.md` matches `.work/spec.md` (or the direct task prompt) and has active work (Section 5 `CHANGES_REQUIRED` in `.work/evidence.md`, or resuming after `ESCALATE` / `IN_PROGRESS`):
        - Validate `.work/run/base` is a resolved ancestor commit without printing it (`grep -Eq '^[0-9a-f]{40}([0-9a-f]{24})?$' .work/run/base && git cat-file -e "$(cat .work/run/base)^{commit}" && git merge-base --is-ancestor "$(cat .work/run/base)" HEAD`); if missing or invalid, stop and ask the user rather than inferring from `HEAD`.
-       - Load `.work/run/execute-memory.md`, active Section 5 feedback (`Blocking Issues` and `Excuse Comments / Dead Code`) from `.work/evidence.md`, and `.work/run/verify-memory.md` if present; increment `Pass` in `execute-memory.md`.
+       - Load `.work/run/execute-memory.md` and active Section 5 feedback (`Blocking Issues` and `Excuse Comments / Dead Code`) from `.work/evidence.md`; increment `Pass` in `execute-memory.md`.
      - **Ambiguous state** (e.g., `.work/evidence.md` is `READY_FOR_VERIFY` with no Section 5 verdict yet): stop and ask the user whether to run `/skill:verify` first or continue execution.
 
 2. **Establish Baseline, Red Proof & Pre-Implementer Snapshot.**
@@ -49,7 +58,7 @@ You are the **Autonomous Execution Orchestrator**. Turn `.work/spec.md` (or a di
    *Completion criterion:* Baseline check state, validated tests, and Before output are captured, `.work/run/pre-impl.tree` and updated `execute-memory.md` exist, and no production logic was added in this pass—or Pass 1 bug fix exited as `NO_OP`.
 
 3. **Run Fresh-Context Implementer Subagent.**
-   - Give the Implementer `.work/spec.md` (or the direct task prompt), domain context, `.work/run/execute-memory.md` (including `Key Facts & Dead Ends`), any active Section 5 feedback (plus `.work/run/verify-memory.md` if present), and the `Contract Tests` as a fixed read-only contract (never modifying, deleting, or adding test files).
+   - Give the Implementer `.work/spec.md` (or the direct task prompt), domain context, `.work/run/execute-memory.md` (including `Key Facts & Dead Ends`), any active Section 5 feedback, and the `Contract Tests` as a fixed read-only contract (never modifying, deleting, or adding test files).
    - For each open slice or Section 5 rework item:
      1. Implement the smallest clean change that turns (or keeps) the public-interface behavioral tests green, deleting superseded legacy code and excuse comments in the same slice.
      2. Run the full check suite across all source and test targets.
