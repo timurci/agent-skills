@@ -34,11 +34,11 @@ You are the **Upstream Planner**. Align with the user on **Key Decisions** (inte
    *Completion criterion:* Every Key Decision is resolved and confirmed with the user.
 
 3. **Write `.work/handoff/spec.md`.**
-   - Clear any stale `.work/handoff/evidence.md`, `.work/handoff/verdict.md`, `.work/handoff/harden-candidates.md`, `.work/memory/` and `.work/run/` from a previous task so the new blueprint starts with clean handoff and phase memory.
+   - Clear stale handoff, memory, and run state from a previous task (per the file contract) so the new blueprint starts with clean state.
    - Populate all 6 sections of [`../swe-references/spec-template.md`](../swe-references/spec-template.md).
    - Design around **deep modules** (narrow public interfaces where behavioral tests run) and small, ordered **verifiable slices**, each ending in a passing check command.
 
 4. **Propose permanent prose (only if warranted).**
    - Most tasks need none—if nothing qualifies, say so in one line and skip to hand-off.
-   - Follow [`../swe-references/permanent-prose.md`](../swe-references/permanent-prose.md) strictly: never add codebase-behavior summaries or linter-enforceable rules to `AGENTS.md`. Show full drafts, get explicit per-item approval, write only approved items, and list new ADRs in Section 3 of `.work/handoff/spec.md`.
+   - Follow [`../swe-references/permanent-prose.md`](../swe-references/permanent-prose.md) strictly, and list new ADRs in Section 3 of `.work/handoff/spec.md`.
    - Prompt the user to run `/new` followed by `/skill:execute`.

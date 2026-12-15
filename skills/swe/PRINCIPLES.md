@@ -1,6 +1,6 @@
 # Principles & Philosophy of Agentic Software Engineering
 
-This document records the core assumptions, philosophy, and principles from which the `swe` skill suite is derived. The dependency is strictly one-way: these principles stand on their own, and any workflow, artifact, or skill in the suite exists to implement them. Before modifying, adding, or deleting any part of the suite, evaluate the change against this document first—if an underlying assumption is flawed or a change works against it, refining workflow mechanics is wasted effort.
+This document records the core assumptions, philosophy, and principles from which the `swe` skill suite is derived; the dependency is strictly one-way, and any workflow, artifact, or skill in the suite exists to implement them. Evaluate every proposed change to the suite against this document first—if an underlying assumption is flawed or a change works against it, refining workflow mechanics is wasted effort.
 
 ---
 
@@ -57,14 +57,11 @@ Rather than serving as a catch-all fifth layer for policing diffs line-by-line, 
 
 ## 4. Guarding Against Premature Ossification (The Cost of Permanence)
 
-While the Inverted Trust Pyramid tells us to push guarantees upward into deterministic mechanisms, applying it with agents introduces a subtle failure mode: **agents are prone to setting permanent rules far too leniently.** Left to themselves, agents over-promote local task choices or in-flight *"don't do X, do Y"* corrections into permanent repository laws—inventing architectural mandates for routine decisions, adding overly rigid lint checks, or turning vocabulary notes into ban-lists that outlaw acceptable synonyms without an explicit restriction from the human.
+While the Inverted Trust Pyramid pushes guarantees upward into deterministic mechanisms, applying it with agents introduces a subtle failure mode: **agents are prone to setting permanent rules far too leniently.** Left to themselves, agents over-promote local task choices or in-flight *"don't do X, do Y"* corrections into permanent repository laws—inventing architectural mandates for routine decisions, adding overly rigid lint checks, or turning vocabulary notes into ban-lists that outlaw acceptable synonyms without an explicit restriction from the human.
 
-Crucially, **every tier of the pyramid can permanently lock in a poor decision**, making a repository **stiff** (calcifying incidental details and blocking valid refactoring) rather than **robust** (protecting real invariants and module boundaries). Note also that the pyramid reflects **preference and leverage, not chronological order**: even when upfront planning happens first chronologically, constraints should still be routed into types, module interfaces, and tests first, treating permanent prose as a last resort.
+Crucially, **every tier of the pyramid can permanently lock in a poor decision**, making a repository **stiff** (calcifying incidental details and blocking valid refactoring) rather than **robust** (protecting real invariants and module boundaries). The pyramid also reflects **preference and leverage, not chronological order**: even when upfront planning happens first chronologically, constraints route into types, module interfaces, and tests first, with permanent prose as a last resort.
 
-Because blast radius and context cost change across the pyramid, moving down the tiers requires an **escalating bar for human approval**:
-- **Types & APIs (Tier 1)** and **Behavioral Regression Tests (Tier 2)** are naturally scoped to the module boundary or behavior under test. Because they are intrinsic to the code and evolve alongside it during normal implementation, they are the preferred default.
-- **Repository-Wide Linters & Structural Checks (Tier 3)** sit outside normal feature implementation and enforce rules across the entire codebase. Because a poor check rule calcifies incidental patterns repo-wide, introducing one is a Key Decision requiring explicit human approval.
-- **Permanent Prose & Guidance (Tier 4)** sits outside execution, permanently taxes the context window, and is easily over-interpreted by literal-minded agents. It therefore requires the **strictest human decision** before anything is locked in.
+Because blast radius and context cost grow moving down the tiers, each requires an **escalating bar for human approval**: Tiers 1–2 — scoped to a module boundary or tested behavior, intrinsic to the code and evolving alongside it — are the preferred default; Tier 3 — repo-wide rules outside normal feature implementation, where a poor rule calcifies incidental patterns — is a Key Decision requiring explicit human approval; Tier 4 — outside execution, permanently taxing the context window and easily over-interpreted by literal-minded agents — requires the **strictest human decision** before anything is locked in.
 
 ---
 
@@ -74,7 +71,7 @@ Even in a well-structured repository, running an entire development lifecycle in
 - **Context pollution & attention dilution:** Exploratory dead ends, build logs, and competing instructions accumulate in the context window, thinning attention and increasing variance.
 - **Premature completion:** When later workflow steps are visible in the same prompt, agents tend to rush the current step to reach completion.
 - **Confirmation bias:** An agent that just wrote an implementation is primed to defend and rationalize its approach rather than uncover flaws in its own work.
-- **Role confusion:** Mixing task execution with repository rule-making tempts the agent to turn temporary implementation friction into permanent repository constraints on the spot.
+- **Role confusion:** Mixing task execution with repository rule-making tempts the agent to promote temporary implementation friction into permanent repository constraints — the §4 failure mode.
 
 Consequently, **distinct cognitive modes—resolving specification ambiguity, implementing code, adversarially verifying outcomes, consolidating architecture, and hardening repository guardrails—should be separated into single-responsibility phases across clean context boundaries**. Phases hand off work through explicit, inspectable on-disk state rather than conversational history so each agent starts with a fresh context window and a single clear objective.
 

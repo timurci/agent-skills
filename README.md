@@ -37,7 +37,7 @@ A five-skill software factory that passes work through a gitignored `.work/hando
 (`spec.md` → `evidence.md` → `verdict.md`, with `verify` also writing `harden-candidates.md`
 for `harden`). Read
 [`skills/swe/PRINCIPLES.md`](skills/swe/PRINCIPLES.md) for the underlying philosophy,
-[`skills/swe/INVARIANTS.md`](skills/swe/INVARIANTS.md) for non-obvious suite conventions, and
+[`skills/swe/WRITING.md`](skills/swe/WRITING.md) for non-obvious writing guidelines, and
 [`skills/swe/ONBOARDING.md`](skills/swe/ONBOARDING.md) for the end-to-end workflow.
 
 - `skills/swe/spec` - interview to resolve ambiguity, align on project calibration and module seams, and write an execution blueprint to `.work/handoff/spec.md`.

@@ -12,7 +12,7 @@ You are the **Verification Orchestrator**. Audit the diff using **two parallel f
   - `.work/handoff/evidence.md`
   - `.work/run/base`
   - `.work/memory/verify-memory.md`
-  - `.work/handoff/harden-candidates.md` if present — preserve candidates/recurrence counts across passes (orchestrator only; not passed to reviewers)
+  - `.work/handoff/harden-candidates.md` if present — preserve candidates/recurrence counts across passes
   - `.work/run/verify.diff` — temporary review diff
   - `GLOSSARY.md`, `docs/adr/`
   - source files and proof scripts as needed
@@ -53,14 +53,14 @@ You are the **Verification Orchestrator**. Audit the diff using **two parallel f
      2. **Glossary & ADR Consistency:** Flag violations of `docs/adr/` or `GLOSSARY.md` definitions/restrictions at public interfaces (without policing harmless local synonyms).
      3. **Excuse Comments & Dead Code:** Flag hacks, timers, `any`/`@ts-ignore`/lint suppressions, `TODO`s, or leftover legacy code.
      4. **Proof Integrity:** Check every script in `.work/handoff/evidence.md`; flag any that only log without asserting / exiting non-zero on failure.
-     5. **Harden Candidates:** Note any recurring structural smell, missing gate, or non-asserting proof script (with `file:line` or command output) for `.work/handoff/harden-candidates.md`, which only `/skill:harden` consumes.
+     5. **Harden Candidates:** Note any recurring structural smell, missing gate, or non-asserting proof script (with `file:line` or command output) for `.work/handoff/harden-candidates.md`.
 
    *Completion criterion:* Both subagents have returned structured reports and no leftover temp scripts remain in `.work/tmp/` or `/tmp`.
 
 3. **Run Full Gate, Update Memory, and Write Verdict & Harden Candidates.**
    - Run the repository's full check suite (`typecheck`, `lint`, `test` — assembled ad hoc if no single command exists). A red full gate is a **Blocking Issue**; a missing unified check command is a **Harden Candidate** for `.work/handoff/harden-candidates.md`.
    - Revisit any prior findings from `.work/handoff/verdict.md` (when present) and prior pass history in `.work/memory/verify-memory.md` to confirm whether they are resolved.
-   - Update `.work/memory/verify-memory.md` per [`../swe-references/verify-memory-template.md`](../swe-references/verify-memory-template.md): initialize it at `Passes: 1` if absent or from another task, otherwise increment `Passes`; prune resolved findings to one-line pass-log summaries and record newly verified/cleared slices, interfaces, and edge cases; append a `Pass Log` line. Current verdict status and open findings live authoritatively in `.work/handoff/verdict.md` — do not copy its payload here; the Pass Log keeps only one-line historical summaries.
-   - Populate `.work/handoff/verdict.md` per [`../swe-references/verdict-template.md`](../swe-references/verdict-template.md) — verdict status, Blocking Issues, Excuse Comments/Dead Code, and Merge Danger only (never harden candidates; `execute` does not read them). Set `APPROVED` only when zero blocking issues and zero excuse comments/dead code remain; otherwise set `CHANGES_REQUIRED`.
-   - Write/update `.work/handoff/harden-candidates.md` per [`../swe-references/harden-candidates-template.md`](../swe-references/harden-candidates-template.md): preserve prior candidates for the same task across passes, incrementing the recurrence count when a pattern repeats; initialize the Task line if the file is absent or belongs to another task; write "None" when there are no candidates. This file is consumed only by `/skill:harden`.
+   - Update `.work/memory/verify-memory.md` per [`../swe-references/verify-memory-template.md`](../swe-references/verify-memory-template.md): initialize it at `Passes: 1` if absent or from another task, otherwise increment `Passes`; prune resolved findings to one-line pass-log summaries and record newly verified/cleared slices, interfaces, and edge cases; append a `Pass Log` line.
+   - Populate `.work/handoff/verdict.md` per [`../swe-references/verdict-template.md`](../swe-references/verdict-template.md) — verdict status, Blocking Issues, Excuse Comments/Dead Code, and Merge Danger only. Set `APPROVED` only when zero blocking issues and zero excuse comments/dead code remain; otherwise set `CHANGES_REQUIRED`.
+   - Write/update `.work/handoff/harden-candidates.md` per [`../swe-references/harden-candidates-template.md`](../swe-references/harden-candidates-template.md): preserve prior candidates for the same task across passes, incrementing the recurrence count when a pattern repeats; initialize the Task line if the file is absent or belongs to another task; write "None" when there are no candidates.
    - Present the final verdict (`.work/handoff/verdict.md`) to the user (if `CHANGES_REQUIRED`, tell the user to run `/skill:execute`; if `.work/handoff/harden-candidates.md` has candidates, mention optional `/skill:harden`) and remove `.work/run/verify.diff`.

@@ -1,6 +1,6 @@
 # Execution Memory
 
-Keep this file compact (~30 lines max): one line per fact, pruning resolved blockers and superseded notes into the pass log. Do not copy commit or tree IDs here (`.work/run/base` and `.work/run/pre-impl.tree` live under `.work/run/`). Current pass outcome lives authoritatively in `.work/handoff/evidence.md` Terminal State; do not duplicate the current evidence/verdict payload here — the Pass Log may keep compact historical summaries.
+Keep this file compact (~30 lines max, one line per fact), pruning resolved blockers and superseded notes into the pass log. No commit or tree IDs here — they live under `.work/run/`. The current pass outcome lives in `.work/handoff/evidence.md` Terminal State; never duplicate the current evidence/verdict payload — point to handoff instead; the Pass Log keeps one-line historical summaries.
 
 - **Task:** `<1-line title matching .work/handoff/spec.md or the direct task prompt>`
 - **Pass:** `<n>`

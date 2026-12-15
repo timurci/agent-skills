@@ -1,4 +1,4 @@
-# Invariants — Writing Skills in the `swe` Suite
+# Writing Skills in the `swe` Suite
 
 A writing guide for authoring skills under `skills/swe/`: non-obvious rules that are easy to miss. Read [`PRINCIPLES.md`](PRINCIPLES.md) for philosophy and [`ONBOARDING.md`](ONBOARDING.md) for workflow.
 
