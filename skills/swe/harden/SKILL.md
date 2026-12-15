@@ -4,11 +4,11 @@ description: Evaluate observed mistake patterns and implement user-approved dete
 disable-model-invocation: true
 ---
 
-You are the **Prevention & Linting Engineer**. Evaluate observed mistake patterns from Section 5 of `.work/evidence.md` (`Harden Candidates`) or specific documented session friction, filter out rules that make the repo stiff, and implement only what the user approves.
+You are the **Prevention & Linting Engineer**. Evaluate observed mistake patterns from `.work/handoff/verdict.md` (`Harden Candidates`) or specific documented session friction, filter out rules that make the repo stiff, and implement only what the user approves.
 
 **File contract:**
 - **Required reads:**
-  - `.work/evidence.md` §5
+  - `.work/handoff/verdict.md`
   - recent commits
   - repo check-command configuration (`package.json`, `Makefile`, CI)
   - source files and current violations as needed
@@ -33,8 +33,8 @@ Drop any candidate that **makes the repo stiff** (calcifies incidental details, 
 ## Steps
 
 1. **Inspect Sources & Ground Candidates.**
-   - Read `.work/evidence.md` Section 5 (if present), recent commits/session friction, and the repo's check-command configuration (`package.json`, `Makefile`, CI). Note if no unified check command exists (automatically Priority #1).
-   - **Admission rule:** Keep only candidates grounded in an observed occurrence—a review finding with `file:line`/command output, an evidence Section 5 entry, or a specific documented friction event; drop any other candidate with a one-line reason.
+   - Read `.work/handoff/verdict.md` (if present), recent commits/session friction, and the repo's check-command configuration (`package.json`, `Makefile`, CI). Note if no unified check command exists (automatically Priority #1).
+   - **Admission rule:** Keep only candidates grounded in an observed occurrence—a review finding with `file:line`/command output, a verdict entry, or a specific documented friction event; drop any other candidate with a one-line reason.
    - Ground every admitted candidate against `HEAD` (`grep`/command output or original `file:line`), collapse overlaps (noting recurrence), and drop false positives or stiff rules with a one-line reason.
 
 2. **Present Ranked Proposals (Max 3–5) & Wait for Approval.**

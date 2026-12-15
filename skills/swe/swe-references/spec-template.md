@@ -20,7 +20,7 @@
 
 ## 5. Runtime Verification & Evidence Required
 - **Gate Command:** `<e.g., make check / npm test>`
-- **Runtime Proof:** <How to run the real artifact (CLI, server request, browser trace) and what output to capture in `.work/evidence.md`.>
+- **Runtime Proof:** <How to run the real artifact (CLI, server request, browser trace) and what output to capture in `.work/handoff/evidence.md`.>
 
 ## 6. Stopping & Escalation Rules
 - Return `NO_OP` if: <e.g., bug cannot be reproduced before touching code, or behavior already exists.>

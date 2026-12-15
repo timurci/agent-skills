@@ -1,8 +1,8 @@
 # Verification Memory
 
-Keep this file compact (~30 lines max): one line per cleared item or finding, and prune resolved findings into the pass log. Do not copy commit or tree IDs here; `.work/run/base` lives alongside this file in `.work/run/`.
+Keep this file compact (~30 lines max): one line per cleared item or finding, and prune resolved findings into the pass log. Do not copy commit or tree IDs here; `.work/run/base` lives under `.work/run/`.
 
-- **Task:** `<1-line title matching .work/spec.md or supplied review intent>`
+- **Task:** `<1-line title matching .work/handoff/spec.md or supplied review intent>`
 - **Passes:** `<n>`
 - **Last Verdict:** `APPROVED` | `CHANGES_REQUIRED`
 
