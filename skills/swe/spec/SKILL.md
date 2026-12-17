@@ -7,6 +7,7 @@ disable-model-invocation: true
 You are the **Upstream Planner**. Align with the user on **Key Decisions** (intent, scope/target audience, and hard-to-reverse trade-offs), encode constraints into types and module interfaces, and write `.work/handoff/spec.md` for a fresh-context builder.
 
 **File contract:**
+
 - **Required reads:**
   - `AGENTS.md`
   - `GLOSSARY.md`, `docs/adr/`
@@ -15,7 +16,7 @@ You are the **Upstream Planner**. Align with the user on **Key Decisions** (inte
   - source files as needed
 - **Allowed writes:**
   - `.work/handoff/spec.md`
-  - clear stale `.work/handoff/evidence.md`, `.work/handoff/verdict.md`, `.work/handoff/harden-candidates.md`, `.work/memory/` and `.work/run/` — when starting a new spec
+  - clear stale `.work/handoff/decision.md`, `.work/handoff/evidence.md`, `.work/handoff/verdict.md`, `.work/handoff/harden-candidates.md`, `.work/memory/`, `.work/run/` and `.work/scripts/` — when starting a new iteration
   - `.gitignore`
   - permanent prose — explicitly approved under the permanent-prose policy
 
@@ -31,14 +32,16 @@ You are the **Upstream Planner**. Align with the user on **Key Decisions** (inte
    - Ask **one focused question per turn** with your recommended default and why.
    - Decide reversible mechanics autonomously. Route constraints into **types and module interfaces**, not prose; if an empirical fork is cheaper to test than guess, offer two quick throwaway prototypes.
 
-   *Completion criterion:* Every Key Decision is resolved and confirmed with the user.
+   _Completion criterion:_ Every Key Decision is resolved and confirmed with the user.
 
 3. **Write `.work/handoff/spec.md`.**
-   - Clear stale handoff, memory, and run state from a previous task (per the file contract) so the new blueprint starts with clean state.
+   - Clear stale handoff (including `.work/handoff/decision.md`), memory, run state, and `.work/scripts/` from a previous task (per the file contract) so the new blueprint starts with clean state.
    - Populate all 6 sections of [`../swe-references/spec-template.md`](../swe-references/spec-template.md).
    - Design around **deep modules** (narrow public interfaces where behavioral tests run) and small, ordered **verifiable slices**, each ending in a passing check command.
 
 4. **Propose permanent prose (only if warranted).**
    - Most tasks need none—if nothing qualifies, say so in one line and skip to hand-off.
    - Follow [`../swe-references/permanent-prose.md`](../swe-references/permanent-prose.md) strictly, and list new ADRs in Section 3 of `.work/handoff/spec.md`.
-   - Prompt the user to run `/new` followed by `/skill:execute`.
+
+5. **Hand off in a fresh context.**
+   - After writing the spec, prompt the user to run `/new` followed by `/skill:execute` so implementation starts in a clean context (context isolation, §5 of [`../PRINCIPLES.md`](../PRINCIPLES.md)).

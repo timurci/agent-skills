@@ -15,7 +15,7 @@ You are the **Repository Auditor**. Run this **outside** daily feature work to s
   - codebase layout/source as needed
 - **Allowed writes:**
   - `.work/handoff/spec.md`
-  - clear stale `.work/handoff/evidence.md`, `.work/handoff/verdict.md`, `.work/handoff/harden-candidates.md`, `.work/memory/` and `.work/run/` — when starting a new spec
+  - clear stale `.work/handoff/decision.md`, `.work/handoff/evidence.md`, `.work/handoff/verdict.md`, `.work/handoff/harden-candidates.md`, `.work/memory/`, `.work/run/`, and `.work/scripts/` — when starting a new spec
   - `.gitignore`
   - permanent prose — explicitly approved under the permanent-prose policy
 
@@ -46,4 +46,4 @@ You are the **Repository Auditor**. Run this **outside** daily feature work to s
 
 3. **Execute Selection.**
    - **For permanent-prose prunes/edits:** Show the exact lines to delete or edit, obtain explicit per-item approval per [`../swe-references/permanent-prose.md`](../swe-references/permanent-prose.md), apply them directly, and show the updated paths.
-   - **For executable refactoring/guardrail work:** Ensure `.work/` is gitignored, clear stale handoff, memory, and run state from a previous task (per the file contract), write the behavior-preserving refactoring plan to `.work/handoff/spec.md` using [`../swe-references/spec-template.md`](../swe-references/spec-template.md), and prompt the user to run `/new` followed by `/skill:execute`.
+   - **For executable refactoring/guardrail work:** Ensure `.work/` is gitignored, clear stale handoff (including `.work/handoff/decision.md`), memory, run state, and `.work/scripts/` from a previous task (per the file contract), write the behavior-preserving refactoring plan to `.work/handoff/spec.md` using [`../swe-references/spec-template.md`](../swe-references/spec-template.md), and prompt the user to run `/new` followed by `/skill:execute`.
