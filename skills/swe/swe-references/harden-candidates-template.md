@@ -1,6 +1,10 @@
-# Harden Candidates
+# Harden Ledger
 
-- **Task:** `<1-line title matching .work/handoff/spec.md or supplied review intent>`
-
-## Candidates
-- `<pattern>` — `<recurrence count>` — `<evidence file:line/command>`, or "None"
+## Entries
+### <short-pattern-name>
+- **Kind:** `smell` | `gap`
+- **Task-IDs:** `<YYYYMMDD-slug>`, `<YYYYMMDD-slug>`
+- **Status:** `open` | `declined (n=<count>)`
+- **Probe:** `<read-only command>`
+- **Seen:**
+  - `<file:line> @ <YYYYMMDD-slug>`

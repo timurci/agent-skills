@@ -1,9 +1,13 @@
 # Execution Memory
 
+Task-ID: <YYYYMMDD-slug>
+
 Keep this file compact (~30 lines max, one line per fact), pruning resolved blockers and superseded notes into the pass log. No commit or tree IDs here — they live under `.work/run/`. The current pass outcome lives in `.work/handoff/evidence.md` Terminal State; never duplicate the current evidence/verdict payload — point to handoff instead; the Pass Log keeps one-line historical summaries.
 
-- **Task:** `<1-line title matching .work/handoff/spec.md or the direct task prompt>`
+- **Task:** `<short 1-line title for this Task-ID>`
 - **Pass:** `<n>`
+- **Checkpoint:** `<baseline|tests|snapshot|impl|proof>` — <done so far>
+- **Before:** `<command>` → `<signature/result>` (or pending)
 - **Bug Reproduced:** `N/A` | `yes — <test or script path>` | `no (NO_OP)`
 
 ## Contract Tests

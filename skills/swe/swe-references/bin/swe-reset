@@ -1,0 +1,95 @@
+#!/bin/sh
+# Clear per-task SWE state under .work/ while preserving spec/intent and ledger.
+set -eu
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+root=$(git rev-parse --show-toplevel 2>/dev/null) || {
+  printf 'swe-reset: not inside a git repository\n' >&2
+  exit 1
+}
+work="$root/.work"
+
+yes=0
+drop_intent=0
+drop_spec=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --yes|-y|--force)
+      yes=1
+      ;;
+    --drop-intent)
+      drop_intent=1
+      ;;
+    --drop-spec)
+      drop_spec=1
+      ;;
+    --)
+      shift
+      break
+      ;;
+    *)
+      printf 'swe-reset: unknown option: %s\n' "$1" >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+if [ $# -gt 0 ]; then
+  printf 'swe-reset: unexpected argument: %s\n' "$1" >&2
+  exit 2
+fi
+
+state=""
+state_rc=0
+state=$("$script_dir/swe-state" 2>/dev/null) || state_rc=$?
+: "$state_rc"
+
+case "$state" in
+  NEW_TASK|FINISHED)
+    ;;
+  *)
+    if [ "$yes" -ne 1 ]; then
+      printf 'swe-reset: refusing to clear in-flight or unknown state (%s); pass --yes to confirm\n' "${state:-unknown}" >&2
+      exit 1
+    fi
+    ;;
+esac
+
+reset_tmp=""
+cleanup_reset() {
+  if [ -n "$reset_tmp" ] && [ -d "$reset_tmp" ]; then
+    rm -rf "$reset_tmp"
+  fi
+}
+trap cleanup_reset 0 1 2 3 15
+
+mkdir -p "$work"
+
+if [ -d "$work/handoff" ]; then
+  if [ -f "$work/handoff/spec.md" ] || [ -f "$work/handoff/intent.md" ]; then
+    reset_tmp="$work/.reset.$$"
+    rm -rf "$reset_tmp"
+    mkdir -p "$reset_tmp"
+    if [ -f "$work/handoff/spec.md" ]; then
+      cp -p "$work/handoff/spec.md" "$reset_tmp/spec.md"
+    fi
+    if [ -f "$work/handoff/intent.md" ]; then
+      cp -p "$work/handoff/intent.md" "$reset_tmp/intent.md"
+    fi
+  fi
+fi
+
+rm -rf "$work/handoff" "$work/memory" "$work/run" "$work/scripts" "$work/tmp"
+mkdir -p "$work/handoff" "$work/memory" "$work/run"
+
+if [ -n "$reset_tmp" ]; then
+  if [ "$drop_spec" -eq 0 ] && [ -f "$reset_tmp/spec.md" ]; then
+    mv "$reset_tmp/spec.md" "$work/handoff/spec.md"
+  fi
+  if [ "$drop_intent" -eq 0 ] && [ -f "$reset_tmp/intent.md" ]; then
+    mv "$reset_tmp/intent.md" "$work/handoff/intent.md"
+  fi
+  rm -rf "$reset_tmp"
+  reset_tmp=""
+fi
+exit 0

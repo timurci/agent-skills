@@ -71,7 +71,7 @@ Even in a well-structured repository, running an entire development lifecycle in
 - **Context pollution & attention dilution:** Exploratory dead ends, build logs, and competing instructions accumulate in the context window, thinning attention and increasing variance.
 - **Premature completion:** When later workflow steps are visible in the same prompt, agents tend to rush the current step to reach completion.
 - **Confirmation bias:** An agent that just wrote an implementation is primed to defend and rationalize its approach rather than uncover flaws in its own work.
-- **Role confusion:** Mixing task execution with repository rule-making tempts the agent to promote temporary implementation friction into permanent repository constraints — the §4 failure mode.
+- **Role confusion:** Mixing task execution with repository rule-making tempts the agent to promote temporary implementation friction into permanent repository constraints — the PRINCIPLES §4 failure mode.
 
 Consequently, **distinct cognitive modes—resolving specification ambiguity, implementing code, adversarially verifying outcomes, consolidating architecture, and hardening repository guardrails—should be separated into single-responsibility phases across clean context boundaries**. Phases hand off work through explicit, inspectable on-disk state rather than conversational history so each agent starts with a fresh context window and a single clear objective.
 

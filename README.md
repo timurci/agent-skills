@@ -33,18 +33,21 @@ skills/
 
 ## Software engineering
 
-A five-skill software factory that passes work through a gitignored `.work/handoff/` folder
-(`spec.md` → `evidence.md` → `verdict.md`, with `verify` also writing `harden-candidates.md`
-for `harden`). Read
+A five-skill software factory that flows work through a gitignored `.work/` folder: per-task
+handoff artifacts in `.work/handoff/` (`spec.md` / `intent.md` → `evidence.md` → `verdict.md`),
+compact phase memory in `.work/memory/`, and a cross-task ledger in
+`.work/ledger/harden-candidates.md` that persists across resets. Mechanical state, snapshot,
+diff, lint, and ledger helpers live as POSIX `sh` scripts under `skills/swe/swe-references/bin/`.
+Read
 [`skills/swe/PRINCIPLES.md`](skills/swe/PRINCIPLES.md) for the underlying philosophy,
 [`skills/swe/WRITING.md`](skills/swe/WRITING.md) for non-obvious writing guidelines, and
 [`skills/swe/ONBOARDING.md`](skills/swe/ONBOARDING.md) for the end-to-end workflow.
 
 - `skills/swe/spec` - interview to resolve ambiguity, align on project calibration and module seams, and write an execution blueprint to `.work/handoff/spec.md`.
-- `skills/swe/execute` - autonomously implement `.work/handoff/spec.md` (or a direct bug task) slice-by-slice with Red-Green proof, writing `.work/handoff/evidence.md`.
-- `skills/swe/verify` - spawn fresh-context subagents to review the diff against `.work/handoff/spec.md` and architecture standards, prove bugs, produce a 60-second approval summary in `.work/handoff/verdict.md`, and record recurring mistake patterns in `.work/handoff/harden-candidates.md`.
-- `skills/swe/harden` - evaluate the mistake patterns in `.work/handoff/harden-candidates.md` and implement user-approved prevention through executable guardrails.
-- `skills/swe/audit` - standalone periodic repository health audit covering architecture, patterns, permanent prose, and guardrails.
+- `skills/swe/execute` - autonomously implement `.work/handoff/spec.md` (or a direct bug task, writing `intent.md` for spec-less work) slice-by-slice with Red-Green proof, writing `.work/handoff/evidence.md`.
+- `skills/swe/verify` - spawn fresh-context subagents to review the diff against `.work/handoff/spec.md` (or `intent.md`) and architecture standards, prove bugs, produce the **Verification Verdict** in `.work/handoff/verdict.md`, and record recurring mistake patterns in the cross-task ledger `.work/ledger/harden-candidates.md`.
+- `skills/swe/harden` - revalidate the ledger against `HEAD` and implement user-approved prevention through executable guardrails, or route larger work to `intent.md` → `execute` → `verify`.
+- `skills/swe/audit` - standalone periodic repository health audit covering architecture, patterns, permanent prose, and guardrails; re-verifies findings against `HEAD` and routes architectural refactors to a spec and guardrail-only patterns to the ledger.
 
 ## Stale
 

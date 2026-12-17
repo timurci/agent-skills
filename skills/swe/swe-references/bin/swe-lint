@@ -1,0 +1,1221 @@
+#!/bin/sh
+# swe-lint: validate SWE handoff/memory/ledger artifacts and templates.
+# POSIX sh + git.
+
+set -u
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+templates_dir="$script_dir/.."
+if [ ! -f "$script_dir/swe-lib.sh" ]; then
+  echo "swe-lint: swe-lib.sh not found next to script" >&2
+  exit 1
+fi
+. "$script_dir/swe-lib.sh"
+
+template_mode=0
+work_dir=""
+explicit_files=""
+seen_work=0
+seen_any_file=0
+
+usage() {
+  cat >&2 <<'EOF'
+usage: swe-lint --templates
+       swe-lint [--work <dir>] [FILE...]
+EOF
+}
+
+while [ $# -gt 0 ]; do
+  case $1 in
+    --templates)
+      template_mode=1
+      shift
+      ;;
+    --work)
+      if [ $# -lt 2 ]; then
+        echo "swe-lint: --work requires a directory" >&2
+        exit 2
+      fi
+      work_dir=$2
+      seen_work=1
+      shift 2
+      ;;
+    --work=*)
+      work_dir=${1#--work=}
+      seen_work=1
+      shift
+      ;;
+    --)
+      shift
+      while [ $# -gt 0 ]; do
+        explicit_files="$explicit_files
+$1"
+        seen_any_file=1
+        shift
+      done
+      ;;
+    -*)
+      echo "swe-lint: unknown option: $1" >&2
+      usage
+      exit 2
+      ;;
+    *)
+      explicit_files="$explicit_files
+$1"
+      seen_any_file=1
+      shift
+      ;;
+  esac
+done
+
+# Resolve repo root when available so default .work is the repo's .work.
+if repo_root=$(git rev-parse --show-toplevel 2>/dev/null); then
+  cd "$repo_root" || {
+    echo "swe-lint: cannot enter repo root" >&2
+    exit 1
+  }
+fi
+
+tmp_root=""
+cleanup() {
+  if [ -n "$tmp_root" ] && [ -d "$tmp_root" ]; then
+    rm -rf "$tmp_root"
+  fi
+}
+trap cleanup EXIT INT TERM HUP
+
+err_count=0
+cur_file=""
+cur_task_id=""
+ledger_seq=0
+
+fail() {
+  err_count=$((err_count + 1))
+  printf 'swe-lint: %s: %s\n' "$cur_file" "$*" >&2
+}
+
+has_placeholder() {
+  printf '%s' "$1" | grep -q '<[^>]*>'
+}
+
+placeholder_only() {
+  v=$(strip_bt "$1")
+  rem=$(printf '%s' "$v" | sed 's/<[^>]*>//g')
+  ! printf '%s' "$rem" | grep -q '[[:alnum:]]'
+}
+
+prose_ok() {
+  v=$(strip_bt "$1")
+  [ -n "$v" ] || return 1
+  if [ "$template_mode" -eq 0 ] && placeholder_only "$v"; then
+    return 1
+  fi
+  return 0
+}
+
+header_value() {
+  awk -v key="$2" '
+    {
+      s = $0
+      sub(/^[[:space:]]+/, "", s)
+      if (substr(s, 1, length(key) + 1) == key ":") {
+        print substr(s, length(key) + 2)
+        exit
+      }
+    }
+  ' "$1"
+}
+
+section_body() {
+  awk -v h="$2" '
+    {
+      s = $0
+      sub(/[[:space:]]+$/, "", s)
+    }
+    s == h { insec = 1; next }
+    insec && /^## / { exit }
+    insec { print }
+  ' "$1"
+}
+
+section_body_prefix() {
+  awk -v h="$2" '
+    {
+      s = $0
+      sub(/[[:space:]]+$/, "", s)
+    }
+    index(s, h) == 1 && substr(s, 1, 3) == "## " { insec = 1; next }
+    insec && /^## / { exit }
+    insec { print }
+  ' "$1"
+}
+
+heading_lineno() {
+  awk -v h="$2" '
+    {
+      s = $0
+      sub(/[[:space:]]+$/, "", s)
+      if (s == h) { print NR; exit }
+    }
+  ' "$1"
+}
+
+last_h2_lineno() {
+  awk '
+    /^## / { last = NR }
+    END { print last + 0 }
+  ' "$1"
+}
+
+section_has_field() {
+  section_body "$1" "$2" | awk -v label="$3" '
+    {
+      s = $0
+      sub(/^[[:space:]]+/, "", s)
+      p = "- **" label ":**"
+      if (index(s, p) == 1) { found = 1; exit }
+    }
+    END { exit found ? 0 : 1 }
+  '
+}
+
+section_field_value() {
+  section_body "$1" "$2" | awk -v label="$3" '
+    {
+      s = $0
+      sub(/^[[:space:]]+/, "", s)
+      p = "- **" label ":**"
+      if (index(s, p) == 1) {
+        v = substr(s, length(p) + 1)
+        sub(/^[[:space:]]+/, "", v)
+        sub(/[[:space:]]+$/, "", v)
+        print v
+        exit
+      }
+    }
+  '
+}
+
+check_section_field() {
+  # file heading label [prose]
+  cf_file=$1
+  cf_head=$2
+  cf_label=$3
+  cf_mode=${4:-plain}
+  if ! section_has_field "$cf_file" "$cf_head" "$cf_label"; then
+    fail "missing field in $cf_head: **$cf_label:**"
+    return 1
+  fi
+  cf_val=$(section_field_value "$cf_file" "$cf_head" "$cf_label")
+  if [ -z "$(strip_bt "$cf_val")" ]; then
+    fail "empty field in $cf_head: **$cf_label:**"
+    return 1
+  fi
+  if [ "$cf_mode" = "prose" ] && [ "$template_mode" -eq 0 ] && placeholder_only "$cf_val"; then
+    fail "placeholder-only field in $cf_head: **$cf_label:**"
+    return 1
+  fi
+  return 0
+}
+
+check_field() {
+  # file label [prose|int|enum|plain]
+  ck_file=$1
+  ck_label=$2
+  ck_mode=${3:-plain}
+  if ! has_field "$ck_file" "$ck_label"; then
+    fail "missing field: **$ck_label:**"
+    return 1
+  fi
+  ck_val=$(field_value "$ck_file" "$ck_label")
+  if [ -z "$(strip_bt "$ck_val")" ]; then
+    fail "empty field: **$ck_label:**"
+    return 1
+  fi
+  case $ck_mode in
+    prose)
+      if [ "$template_mode" -eq 0 ] && placeholder_only "$ck_val"; then
+        fail "placeholder-only field: **$ck_label:**"
+        return 1
+      fi
+      ;;
+    int)
+      ck_num=$(strip_bt "$ck_val")
+      if [ "$template_mode" -eq 0 ]; then
+        if ! printf '%s\n' "$ck_num" | grep -Eq '^[0-9]+$'; then
+          fail "field **$ck_label:** must be an integer: $ck_val"
+          return 1
+        fi
+      elif ! has_placeholder "$ck_num" && ! printf '%s\n' "$ck_num" | grep -Eq '^[0-9]+$'; then
+        fail "field **$ck_label:** must be an integer or placeholder: $ck_val"
+        return 1
+      fi
+      ;;
+    enum)
+      shift 3
+      if [ "$template_mode" -eq 0 ]; then
+        ck_val_clean=$(strip_bt "$ck_val")
+        ck_ok=0
+        for ck_allowed in "$@"; do
+          if [ "$ck_val_clean" = "$ck_allowed" ]; then
+            ck_ok=1
+            break
+          fi
+        done
+        if [ "$ck_ok" -eq 0 ]; then
+          fail "invalid **$ck_label:** value: $ck_val"
+          return 1
+        fi
+      fi
+      ;;
+  esac
+  return 0
+}
+
+check_header_int() {
+  # file key
+  ch_val=$(header_value "$1" "$2")
+  if [ -z "$ch_val" ]; then
+    fail "missing header: $2:"
+    return 1
+  fi
+  ch_clean=$(strip_bt "$ch_val")
+  if [ -z "$ch_clean" ]; then
+    fail "empty header: $2:"
+    return 1
+  fi
+  if [ "$template_mode" -eq 0 ]; then
+    if ! printf '%s\n' "$ch_clean" | grep -Eq '^[0-9]+$'; then
+      fail "header $2: must be an integer: $ch_val"
+      return 1
+    fi
+  elif ! has_placeholder "$ch_clean" && ! printf '%s\n' "$ch_clean" | grep -Eq '^[0-9]+$'; then
+    fail "header $2: must be an integer or placeholder: $ch_val"
+    return 1
+  fi
+  return 0
+}
+
+validate_task_id() {
+  # value, sets cur_task_id; returns 0/1
+  vt_id=$(strip_bt "$1")
+  if [ -z "$vt_id" ]; then
+    fail "missing Task-ID"
+    return 1
+  fi
+  if [ "$template_mode" -eq 1 ] && has_placeholder "$vt_id"; then
+    cur_task_id=""
+    return 0
+  fi
+  if ! printf '%s\n' "$vt_id" | grep -Eq '^[0-9]{8}-[a-z0-9][a-z0-9-]*$'; then
+    fail "invalid Task-ID: $vt_id"
+    return 1
+  fi
+  cur_task_id=$vt_id
+  return 0
+}
+
+check_task_id_header() {
+  ct_file=$1
+  ct_val=$(header_value "$ct_file" Task-ID)
+  if [ -z "$ct_val" ]; then
+    fail "missing Task-ID header"
+    return 1
+  fi
+  validate_task_id "$ct_val"
+}
+
+glob_list_ok() {
+  gl_val=$1
+  gl_mode=${2:-0}
+  # Outside backticked tokens only separators may appear: whitespace,
+  # commas, and prose connector words such as "and" (or "or").
+  gl_rest=$(printf '%s\n' "$gl_val" | sed 's/`[^`]*`//g')
+  if ! printf '%s\n' "$gl_rest" | awk '
+    {
+      s = $0
+      gsub(/,/, " ", s)
+      s = tolower(s)
+      n = split(s, a, /[[:space:]]+/)
+      for (i = 1; i <= n; i++) {
+        if (a[i] == "") continue
+        if (a[i] == "and" || a[i] == "or") continue
+        exit 1
+      }
+      exit 0
+    }
+  '; then
+    return 1
+  fi
+  printf '%s\n' "$gl_val" | awk -v tmpl="$gl_mode" '
+    {
+      n = split($0, a, "`")
+      if (n < 3 || n % 2 == 0) exit 1
+      good = 0
+      for (i = 2; i <= n; i += 2) {
+        t = a[i]
+        gsub(/^[[:space:]]+/, "", t)
+        gsub(/[[:space:]]+$/, "", t)
+        if (t == "") exit 1
+        if (tmpl == 0 && t ~ /<[^>]*>/) exit 1
+        good++
+      }
+      exit good > 0 ? 0 : 1
+    }
+  '
+}
+
+validate_spec() {
+  vs_file=$1
+  vs_first=$(head -n 1 "$vs_file")
+  vs_first_trim=$(trim "$vs_first")
+  case $vs_first_trim in
+    '# Task Spec: '*)
+      vs_title=$(printf '%s' "$vs_first_trim" | sed 's/^# Task Spec:[[:space:]]*//')
+      if [ -z "$(trim "$vs_title")" ]; then
+        fail "empty spec title"
+      elif [ "$template_mode" -eq 0 ] && placeholder_only "$vs_title"; then
+        fail "placeholder-only spec title"
+      fi
+      ;;
+    *)
+      fail "first line must be '# Task Spec: <Title>'"
+      ;;
+  esac
+
+  check_task_id_header "$vs_file"
+
+  vs_prev=0
+  for vs_h in \
+    "## 1. Intent & Outcome" \
+    "## 2. Scope & Non-Goals" \
+    "## 3. Module Seams & Boundary Types" \
+    "## 4. Ordered Verifiable Slices" \
+    "## 5. Runtime Verification & Evidence Required" \
+    "## 6. Stopping & Escalation Rules"
+  do
+    if ! has_heading "$vs_file" "$vs_h"; then
+      fail "missing heading: $vs_h"
+      continue
+    fi
+    vs_ln=$(heading_lineno "$vs_file" "$vs_h")
+    if [ "$vs_ln" -le "$vs_prev" ]; then
+      fail "heading out of order: $vs_h"
+    fi
+    vs_prev=$vs_ln
+  done
+
+  if ! has_heading "$vs_file" "## Amendments"; then
+    fail "missing heading: ## Amendments"
+  else
+    vs_ln=$(heading_lineno "$vs_file" "## Amendments")
+    vs_last=$(last_h2_lineno "$vs_file")
+    if [ "$vs_last" -ne "$vs_ln" ]; then
+      fail "## Amendments must be the last ## section"
+    fi
+  fi
+
+  vs_2="## 2. Scope & Non-Goals"
+  check_section_field "$vs_file" "$vs_2" "In Scope" prose
+  check_section_field "$vs_file" "$vs_2" "Non-Goals" prose
+  if section_has_field "$vs_file" "$vs_2" "Test Paths"; then
+    vs_tp=$(section_field_value "$vs_file" "$vs_2" "Test Paths")
+    if [ -z "$(trim "$vs_tp")" ]; then
+      fail "empty field in $vs_2: **Test Paths:**"
+    elif [ "$template_mode" -eq 1 ]; then
+      if ! glob_list_ok "$vs_tp" 1 && ! has_placeholder "$vs_tp"; then
+        fail "**Test Paths:** must contain backticked globs: $vs_tp"
+      fi
+    else
+      if ! glob_list_ok "$vs_tp" 0; then
+        fail "**Test Paths:** must contain backticked globs: $vs_tp"
+      fi
+    fi
+  else
+    fail "missing field in $vs_2: **Test Paths:**"
+  fi
+
+  vs_3="## 3. Module Seams & Boundary Types"
+  check_section_field "$vs_file" "$vs_3" "Public Seam / Interface" prose
+  check_section_field "$vs_file" "$vs_3" "Boundary Parsing" prose
+  check_section_field "$vs_file" "$vs_3" "Relevant ADRs" prose
+
+  vs_5="## 5. Runtime Verification & Evidence Required"
+  check_section_field "$vs_file" "$vs_5" "Gate Command" prose
+  check_section_field "$vs_file" "$vs_5" "Runtime Proof" prose
+  check_section_field "$vs_file" "$vs_5" "Proof Target & Side Effects" prose
+  check_section_field "$vs_file" "$vs_5" "Known Baseline Failures" prose
+
+  vs_6="## 6. Stopping & Escalation Rules"
+  if has_heading "$vs_file" "$vs_6"; then
+    vs_6_body=$(section_body "$vs_file" "$vs_6")
+    # "None" (alone, optionally bulleted/backticked) is allowed when the
+    # task needs no triggers beyond execute's generic invariants.
+    vs_6_count=0
+    vs_6_none=1
+    while IFS= read -r vs_6_line; do
+      vs_6_t=$(trim "$vs_6_line")
+      [ -n "$vs_6_t" ] || continue
+      # Skip retained template guidance (italic line starting with '_').
+      case $vs_6_t in
+        '_'*) continue ;;
+      esac
+      vs_6_count=$((vs_6_count + 1))
+      case $vs_6_t in
+        "- "*)
+          vs_6_t=$(trim "${vs_6_t#- }")
+          ;;
+      esac
+      if [ "$(strip_bt "$vs_6_t")" != "None" ]; then
+        vs_6_none=0
+      fi
+    done <<EOF
+$vs_6_body
+EOF
+    if [ "$vs_6_count" -ge 1 ] && [ "$vs_6_none" -eq 1 ]; then
+      :
+    elif ! printf '%s\n' "$vs_6_body" | grep -Eq '^[[:space:]]*-[[:space:]]+'; then
+      fail "$vs_6: missing task-specific trigger bullets"
+    else
+      if [ "$template_mode" -eq 0 ] && ! printf '%s\n' "$vs_6_body" | grep -Eq 'NO_OP|ESCALATE'; then
+        fail "$vs_6: missing NO_OP/ESCALATE trigger"
+      fi
+    fi
+  fi
+
+  if has_heading "$vs_file" "## Amendments"; then
+    vs_am=$(section_body "$vs_file" "## Amendments")
+    if [ -z "$(trim "$vs_am")" ]; then
+      fail "## Amendments section is empty (use None)"
+    elif [ "$template_mode" -eq 0 ]; then
+      vs_am_ok=0
+      vs_am_count=0
+      vs_am_none=0
+      vs_am_bad=0
+      while IFS= read -r vs_line; do
+        vs_t=$(trim "$vs_line")
+        [ -n "$vs_t" ] || continue
+        vs_am_count=$((vs_am_count + 1))
+        if [ "$(strip_bt "$vs_t")" = "None" ]; then
+          vs_am_none=$((vs_am_none + 1))
+          continue
+        fi
+        if ! printf '%s\n' "$vs_t" | grep -Eq '^- (`)?Resolves: Pass [0-9]+(`)?[[:space:]]+[—–-]+[[:space:]]+.+$'; then
+          vs_am_bad=1
+        fi
+      done <<EOF
+$vs_am
+EOF
+      if [ "$vs_am_count" -gt 0 ] && [ "$vs_am_bad" -eq 0 ]; then
+        if [ "$vs_am_none" -eq 0 ] || [ "$vs_am_none" -eq "$vs_am_count" ]; then
+          vs_am_ok=1
+        fi
+      fi
+      if [ "$vs_am_ok" -eq 0 ]; then
+        fail "## Amendments entries must be None or '- \`Resolves: Pass <n>\` — <what changed>'"
+      fi
+    fi
+  fi
+}
+
+validate_intent() {
+  vi_file=$1
+  vi_first=$(trim "$(head -n 1 "$vi_file")")
+  if [ "$vi_first" != "# Task Intent" ]; then
+    fail "first line must be '# Task Intent'"
+  fi
+  check_task_id_header "$vi_file"
+
+  for vi_h in "## Prompt" "## Test Paths" "## Decisions"; do
+    has_heading "$vi_file" "$vi_h" || fail "missing heading: $vi_h"
+  done
+
+  if has_heading "$vi_file" "## Prompt"; then
+    vi_prompt=$(section_body "$vi_file" "## Prompt")
+    if ! prose_ok "$vi_prompt"; then
+      fail "## Prompt must contain the prompt text"
+    fi
+  fi
+
+  if has_heading "$vi_file" "## Test Paths"; then
+    vi_tp_body=$(section_body "$vi_file" "## Test Paths")
+    vi_tp_count=0
+    vi_tp_bad=0
+    while IFS= read -r vi_line; do
+      vi_t=$(trim "$vi_line")
+      [ -n "$vi_t" ] || continue
+      case $vi_t in
+        "- "*)
+          vi_raw=$(trim "${vi_t#- }")
+          if ! printf '%s\n' "$vi_raw" | grep -Eq '^`[^`]+`$'; then
+            vi_tp_bad=1
+            continue
+          fi
+          vi_val=$(strip_bt "$vi_raw")
+          if [ -z "$vi_val" ]; then
+            vi_tp_bad=1
+          elif [ "$template_mode" -eq 0 ] && has_placeholder "$vi_val"; then
+            vi_tp_bad=1
+          else
+            vi_tp_count=$((vi_tp_count + 1))
+          fi
+          ;;
+        *)
+          vi_tp_bad=1
+          ;;
+      esac
+    done <<EOF
+$vi_tp_body
+EOF
+    if [ "$vi_tp_count" -lt 1 ] || [ "$vi_tp_bad" -ne 0 ]; then
+      fail "## Test Paths must contain bullets '- \`<glob>\`'"
+    fi
+  fi
+
+  if has_heading "$vi_file" "## Decisions"; then
+    vi_dec=$(section_body "$vi_file" "## Decisions")
+    if [ -z "$(trim "$vi_dec")" ]; then
+      fail "## Decisions is empty (use None)"
+    elif [ "$template_mode" -eq 0 ]; then
+      vi_dec_count=0
+      vi_dec_none=0
+      vi_dec_bad=0
+      while IFS= read -r vi_line; do
+        vi_t=$(trim "$vi_line")
+        [ -n "$vi_t" ] || continue
+        vi_dec_count=$((vi_dec_count + 1))
+        if [ "$(strip_bt "$vi_t")" = "None" ]; then
+          vi_dec_none=$((vi_dec_none + 1))
+          continue
+        fi
+        case $vi_t in
+          "- "*)
+            if printf '%s\n' "$vi_t" | grep -q 'Resolves:'; then
+              if ! printf '%s\n' "$vi_t" | grep -Eq 'Resolves: Pass [0-9]+'; then
+                vi_dec_bad=1
+              fi
+            fi
+            ;;
+          *)
+            vi_dec_bad=1
+            ;;
+        esac
+      done <<EOF
+$vi_dec
+EOF
+      if [ "$vi_dec_count" -lt 1 ] || [ "$vi_dec_bad" -ne 0 ]; then
+        fail "## Decisions must be None or bullet entries (Resolves: Pass <n>)"
+      elif [ "$vi_dec_none" -gt 0 ] && [ "$vi_dec_none" -ne "$vi_dec_count" ]; then
+        fail "## Decisions cannot mix None with bullets"
+      fi
+    fi
+  fi
+}
+
+section_label_count() {
+  # file heading label
+  section_body "$1" "$2" | awk -v label="$3" '
+    function match_label(s, l) {
+      sub(/^[[:space:]]+/, "", s)
+      sub(/^-[[:space:]]+/, "", s)
+      if (substr(s, 1, 2) == "**") s = substr(s, 3)
+      return substr(s, 1, length(l) + 1) == l ":"
+    }
+    {
+      if (match_label($0, label)) c++
+    }
+    END { print c + 0 }
+  '
+}
+
+validate_evidence() {
+  ve_file=$1
+  ve_first=$(trim "$(head -n 1 "$ve_file")")
+  if [ "$ve_first" != "# Execution Evidence Bundle" ]; then
+    fail "first line must be '# Execution Evidence Bundle'"
+  fi
+  check_task_id_header "$ve_file"
+  check_header_int "$ve_file" Pass
+
+  for ve_h in \
+    "## Terminal State" \
+    "## 1. Summary of Changes" \
+    "## 2. Files Changed" \
+    "## 3. Before / After Proof" \
+    "## 4. Residual Uncertainty & Assumptions"
+  do
+    has_heading "$ve_file" "$ve_h" || fail "missing heading: $ve_h"
+  done
+
+  ve_term=""
+  if has_heading "$ve_file" "## Terminal State"; then
+    ve_ts=$(section_body "$ve_file" "## Terminal State")
+    if [ -z "$(trim "$ve_ts")" ]; then
+      fail "## Terminal State is empty"
+    elif [ "$template_mode" -eq 0 ]; then
+      ve_tcount=0
+      ve_tbad=0
+      while IFS= read -r ve_line; do
+        ve_t=$(trim "$ve_line")
+        [ -n "$ve_t" ] || continue
+        ve_t=$(strip_bt "$ve_t")
+        case $ve_t in
+          READY_FOR_VERIFY|NO_OP|ESCALATE|IN_PROGRESS)
+            ve_term=$ve_t
+            ve_tcount=$((ve_tcount + 1))
+            ;;
+          *)
+            ve_tbad=1
+            ;;
+        esac
+      done <<EOF
+$ve_ts
+EOF
+      if [ "$ve_tbad" -ne 0 ] || [ "$ve_tcount" -ne 1 ]; then
+        fail "## Terminal State must be exactly one of READY_FOR_VERIFY|NO_OP|ESCALATE|IN_PROGRESS"
+      fi
+    fi
+  fi
+
+  if [ "$ve_term" = "ESCALATE" ] || [ "$template_mode" -eq 1 ]; then
+    if ! awk 'BEGIN{found=0} {s=$0; sub(/[[:space:]]+$/,"",s); if (substr(s,1,3)=="## " && index(s,"## Escalation")==1){found=1}} END{exit found?0:1}' "$ve_file"; then
+      fail "missing heading: ## Escalation"
+    else
+      ve_esc=$(section_body_prefix "$ve_file" "## Escalation")
+      for ve_label in "Conflict" "Options" "Recommendation" "Conflict Diff" "Decision"; do
+        if ! printf '%s\n' "$ve_esc" | awk -v label="$ve_label" '
+          { s=$0; sub(/^[[:space:]]+/,"",s); p="- **" label ":**"; if(index(s,p)==1){f=1; exit} }
+          END{exit f?0:1}
+        '; then
+          fail "missing escalation field: **$ve_label:**"
+        else
+          ve_ev=$(printf '%s\n' "$ve_esc" | awk -v label="$ve_label" '
+            { s=$0; sub(/^[[:space:]]+/,"",s); p="- **" label ":**";
+              if(index(s,p)==1){ v=substr(s,length(p)+1); sub(/^[[:space:]]+/,"",v); sub(/[[:space:]]+$/,"",v); print v; exit } }
+          ')
+          if [ -z "$(strip_bt "$ve_ev")" ]; then
+            fail "empty escalation field: **$ve_label:**"
+          elif [ "$template_mode" -eq 0 ] && placeholder_only "$ve_ev"; then
+            fail "placeholder-only escalation field: **$ve_label:**"
+          fi
+        fi
+      done
+    fi
+  fi
+
+  if has_heading "$ve_file" "## 2. Files Changed"; then
+    ve_fc=$(section_body "$ve_file" "## 2. Files Changed")
+    ve_fc_count=0
+    ve_fc_bad=0
+    ve_fc_none=0
+    while IFS= read -r ve_line; do
+      ve_t=$(trim "$ve_line")
+      [ -n "$ve_t" ] || continue
+      if [ "$ve_t" = "None" ] || [ "$ve_t" = '`None`' ]; then
+        ve_fc_none=$((ve_fc_none + 1))
+        continue
+      fi
+      case $ve_t in
+        "- "*) ;;
+        *)
+          ve_fc_bad=1
+          continue
+          ;;
+      esac
+      ve_rest=$(trim "${ve_t#- }")
+      case $ve_rest in
+        '`'*) ;;
+        *)
+          ve_fc_bad=1
+          continue
+          ;;
+      esac
+      # Extract path between leading and next backtick.
+      ve_path=${ve_rest#\`}
+      case $ve_path in
+        *'`'*) ;;
+        *)
+          ve_fc_bad=1
+          continue
+          ;;
+      esac
+      ve_path=${ve_path%%\`*}
+      ve_after=$(printf '%s' "$ve_rest" | sed 's/^`[^`]*`//')
+      case $ve_after in
+        :*)
+          ve_purpose=$(trim "${ve_after#:}")
+          ;;
+        *)
+          ve_fc_bad=1
+          continue
+          ;;
+      esac
+      if [ -z "$ve_path" ] || [ -z "$ve_purpose" ]; then
+        ve_fc_bad=1
+        continue
+      fi
+      if [ "$template_mode" -eq 0 ] && has_placeholder "$ve_path"; then
+        ve_fc_bad=1
+        continue
+      fi
+      if [ "$template_mode" -eq 0 ] && placeholder_only "$ve_purpose"; then
+        ve_fc_bad=1
+        continue
+      fi
+      ve_fc_count=$((ve_fc_count + 1))
+    done <<EOF
+$ve_fc
+EOF
+    if [ "$ve_fc_none" -gt 0 ]; then
+      if [ "$ve_fc_count" -ne 0 ] || [ "$ve_fc_bad" -ne 0 ]; then
+        fail "## 2. Files Changed cannot mix None with bullets"
+      fi
+    elif [ "$ve_fc_count" -lt 1 ] || [ "$ve_fc_bad" -ne 0 ]; then
+      fail "## 2. Files Changed must contain bullets '- \`<path>\`: <purpose>'"
+    fi
+  fi
+
+  if has_heading "$ve_file" "## 3. Before / After Proof"; then
+    ve_3="## 3. Before / After Proof"
+    if [ "$(section_label_count "$ve_file" "$ve_3" "Command")" -lt 1 ]; then
+      fail "## 3 must contain a Before Command:"
+    fi
+    if [ "$(section_label_count "$ve_file" "$ve_3" "Gate Command")" -lt 1 ]; then
+      fail "## 3 must contain Gate Command:"
+    fi
+    if [ "$(section_label_count "$ve_file" "$ve_3" "Runtime Command")" -lt 1 ]; then
+      fail "## 3 must contain Runtime Command:"
+    fi
+    if [ "$(section_label_count "$ve_file" "$ve_3" "Proof Artifacts")" -lt 1 ]; then
+      fail "## 3 must contain Proof Artifacts:"
+    fi
+    if [ "$(section_label_count "$ve_file" "$ve_3" "Result")" -lt 2 ]; then
+      fail "## 3 must contain Before and After Result:"
+    fi
+  fi
+
+}
+
+validate_verdict() {
+  vd_file=$1
+  vd_first=$(trim "$(head -n 1 "$vd_file")")
+  if [ "$vd_first" != "# Verification Verdict" ]; then
+    fail "first line must be '# Verification Verdict'"
+  fi
+  check_task_id_header "$vd_file"
+  check_header_int "$vd_file" "Evidence Pass"
+
+  if ! has_field "$vd_file" "Verdict"; then
+    fail "missing field: **Verdict:**"
+  elif [ "$template_mode" -eq 0 ]; then
+    vd_v=$(strip_bt "$(field_value "$vd_file" "Verdict")")
+    case $vd_v in
+      APPROVED|CHANGES_REQUIRED) ;;
+      *) fail "invalid **Verdict:** value: $vd_v" ;;
+    esac
+  fi
+
+  for vd_label in "Proven" "Residual Uncertainty" "Blocking Issues" "Excuse Comments / Dead Code" "Merge Danger & Blast Radius"; do
+    check_field "$vd_file" "$vd_label" prose
+  done
+}
+
+validate_execute_memory() {
+  em_file=$1
+  em_first=$(trim "$(head -n 1 "$em_file")")
+  if [ "$em_first" != "# Execution Memory" ]; then
+    fail "first line must be '# Execution Memory'"
+  fi
+  check_task_id_header "$em_file"
+
+  check_field "$em_file" "Task" prose
+  check_field "$em_file" "Pass" int
+  if ! has_field "$em_file" "Checkpoint"; then
+    fail "missing field: **Checkpoint:**"
+  else
+    em_cp=$(field_value "$em_file" "Checkpoint")
+    if [ -z "$(strip_bt "$em_cp")" ]; then
+      fail "empty field: **Checkpoint:**"
+    elif [ "$template_mode" -eq 0 ]; then
+      em_tok=$(printf '%s\n' "$em_cp" | awk -F'`' '{ if (NF >= 3 && $2 != "") print $2; else { split($0, a, /[[:space:]]+/); gsub(/`/, "", a[1]); print a[1] } }')
+      case $em_tok in
+        baseline|tests|snapshot|impl|proof) ;;
+        *) fail "invalid **Checkpoint:** value: $em_tok" ;;
+      esac
+    fi
+  fi
+  check_field "$em_file" "Before" prose
+  check_field "$em_file" "Bug Reproduced" prose
+
+  for em_h in "## Contract Tests" "## Open Work & Blockers" "## Key Facts & Dead Ends" "## Pass Log"; do
+    has_heading "$em_file" "$em_h" || fail "missing heading: $em_h"
+  done
+}
+
+validate_verify_memory() {
+  vm_file=$1
+  vm_first=$(trim "$(head -n 1 "$vm_file")")
+  if [ "$vm_first" != "# Verification Memory" ]; then
+    fail "first line must be '# Verification Memory'"
+  fi
+  check_task_id_header "$vm_file"
+  check_field "$vm_file" "Task" prose
+  check_field "$vm_file" "Passes" int
+  for vm_h in "## Cleared" "## Pass Log"; do
+    has_heading "$vm_file" "$vm_h" || fail "missing heading: $vm_h"
+  done
+}
+
+validate_entry_seen_line() {
+  # line; parse_seen_line (swe-lib.sh) splits on the last @ so paths
+  # containing @ (for example packages/@scope/...) validate correctly.
+  vl_line=$1
+  if ! parse_seen_line "$vl_line"; then
+    case ${PARSE_SEEN_ERR:-} in
+      no-at)
+        fail "Seen entry must be 'path:line @ Task-ID': $vl_line"
+        ;;
+      *)
+        fail "Seen entry must include path:line: $vl_line"
+        ;;
+    esac
+    return 1
+  fi
+  if ! valid_tid "$PSL_TID"; then
+    fail "Seen entry has invalid Task-ID: $vl_line"
+    return 1
+  fi
+  return 0
+}
+
+validate_ledger() {
+  vld_file=$1
+  vld_first=$(trim "$(head -n 1 "$vld_file")")
+  if [ "$vld_first" != "# Harden Ledger" ]; then
+    fail "first line must be '# Harden Ledger'"
+  fi
+  if ! has_heading "$vld_file" "## Entries"; then
+    fail "missing heading: ## Entries"
+    return
+  fi
+
+  ledger_seq=$((ledger_seq + 1))
+  vld_dir="$tmp_root/ledger.$ledger_seq"
+  vld_count=$(split_ledger_entries "$vld_file" "$vld_dir")
+
+  if [ "$vld_count" -eq 0 ]; then
+    vld_eb=$(section_body "$vld_file" "## Entries")
+    vld_eb_count=0
+    vld_eb_none=0
+    while IFS= read -r vld_eb_line; do
+      vld_eb_t=$(trim "$vld_eb_line")
+      [ -n "$vld_eb_t" ] || continue
+      vld_eb_count=$((vld_eb_count + 1))
+      if [ "$(strip_bt "$vld_eb_t")" = "None" ]; then
+        vld_eb_none=$((vld_eb_none + 1))
+      fi
+    done <<EOF
+$vld_eb
+EOF
+    if [ "$vld_eb_count" -lt 1 ] || [ "$vld_eb_none" -ne "$vld_eb_count" ]; then
+      fail "empty ledger must contain only the line 'None' under ## Entries"
+    fi
+    return
+  fi
+
+  vld_names_file="$vld_dir/names"
+  : > "$vld_names_file"
+  for vld_ef in "$vld_dir"/*.entry; do
+    [ -e "$vld_ef" ] || continue
+    vld_name=$(entry_name "$vld_ef")
+    if [ -z "$(trim "$vld_name")" ]; then
+      fail "ledger entry has empty name"
+    else
+      if grep -Fxq -e "$vld_name" "$vld_names_file"; then
+        fail "duplicate ledger entry name: $vld_name"
+      else
+        printf '%s\n' "$vld_name" >> "$vld_names_file"
+      fi
+      if [ "$template_mode" -eq 0 ] && placeholder_only "$vld_name"; then
+        fail "ledger entry has placeholder name: $vld_name"
+      fi
+    fi
+
+    if ! has_field "$vld_ef" "Kind"; then
+      fail "ledger entry '$vld_name': missing **Kind:**"
+    elif [ "$template_mode" -eq 0 ]; then
+      vld_kind=$(strip_bt "$(field_value "$vld_ef" "Kind")")
+      case $vld_kind in
+        smell|gap) ;;
+        *) fail "ledger entry '$vld_name': invalid Kind: $vld_kind" ;;
+      esac
+    fi
+
+    if ! has_field "$vld_ef" "Task-IDs"; then
+      fail "ledger entry '$vld_name': missing **Task-IDs:**"
+    else
+      vld_tids=$(field_value "$vld_ef" "Task-IDs")
+      if [ -z "$(trim "$vld_tids")" ]; then
+        fail "ledger entry '$vld_name': empty **Task-IDs:**"
+      elif [ "$template_mode" -eq 1 ] && has_placeholder "$vld_tids"; then
+        :
+      else
+        vld_seen="|"
+        vld_n=0
+        old_ifs=$IFS
+        IFS=,
+        for vld_item in $vld_tids; do
+          IFS=$old_ifs
+          vld_tid=$(strip_bt "$vld_item")
+          if [ -z "$vld_tid" ]; then
+            fail "ledger entry '$vld_name': empty Task-ID in **Task-IDs:**"
+            continue
+          fi
+          if ! printf '%s\n' "$vld_tid" | grep -Eq '^[0-9]{8}-[a-z0-9][a-z0-9-]*$'; then
+            fail "ledger entry '$vld_name': invalid Task-ID: $vld_tid"
+            continue
+          fi
+          case $vld_seen in
+            *"|$vld_tid|"*)
+              fail "ledger entry '$vld_name': duplicate Task-ID: $vld_tid"
+              ;;
+            *)
+              vld_seen="${vld_seen}${vld_tid}|"
+              ;;
+          esac
+          vld_n=$((vld_n + 1))
+        done
+        IFS=$old_ifs
+        if [ "$vld_n" -lt 1 ]; then
+          fail "ledger entry '$vld_name': **Task-IDs:** must be nonempty"
+        fi
+      fi
+    fi
+
+    if ! has_field "$vld_ef" "Status"; then
+      fail "ledger entry '$vld_name': missing **Status:**"
+    elif [ "$template_mode" -eq 0 ]; then
+      vld_status=$(strip_bt "$(field_value "$vld_ef" "Status")")
+      case $vld_status in
+        open) ;;
+        declined*)
+          if ! printf '%s\n' "$vld_status" | grep -Eq '^declined \(n=[0-9]+\)$'; then
+            fail "ledger entry '$vld_name': invalid Status: $vld_status"
+          fi
+          ;;
+        *) fail "ledger entry '$vld_name': invalid Status: $vld_status" ;;
+      esac
+    fi
+
+    if ! has_field "$vld_ef" "Probe"; then
+      fail "ledger entry '$vld_name': missing **Probe:**"
+    else
+      vld_probe=$(field_value "$vld_ef" "Probe")
+      vld_probe_clean=$(strip_bt "$vld_probe")
+      if [ -z "$vld_probe_clean" ]; then
+        fail "ledger entry '$vld_name': empty **Probe:**"
+      elif [ "$template_mode" -eq 1 ] && has_placeholder "$vld_probe_clean"; then
+        :
+      elif ! validate_probe_value "$vld_probe_clean"; then
+        fail "ledger entry '$vld_name': $PROBE_ERR"
+      fi
+    fi
+
+    if ! has_field "$vld_ef" "Seen"; then
+      fail "ledger entry '$vld_name': missing **Seen:**"
+    else
+      vld_seen_count=0
+      vld_seen_bad=0
+      vld_seen_lines=$(seen_bullets "$vld_ef")
+      if [ -z "$(trim "$vld_seen_lines")" ]; then
+        fail "ledger entry '$vld_name': **Seen:** must list at least one path"
+      else
+        while IFS= read -r vld_line; do
+          vld_t=$(trim "$vld_line")
+          [ -n "$vld_t" ] || continue
+          if [ "$template_mode" -eq 1 ] && has_placeholder "$vld_t"; then
+            vld_seen_count=$((vld_seen_count + 1))
+            continue
+          fi
+          if validate_entry_seen_line "$vld_t"; then
+            vld_seen_count=$((vld_seen_count + 1))
+          else
+            vld_seen_bad=1
+          fi
+        done <<EOF
+$vld_seen_lines
+EOF
+        if [ "$vld_seen_count" -lt 1 ] || [ "$vld_seen_bad" -ne 0 ]; then
+          fail "ledger entry '$vld_name': **Seen:** must contain valid 'path:line @ Task-ID' bullets"
+        fi
+      fi
+    fi
+  done
+}
+
+# Track Task-IDs for cross-artifact consistency.
+task_records=""
+
+record_task() {
+  rt_type=$1
+  rt_file=$2
+  rt_id=$3
+  [ -n "$rt_id" ] || return 0
+  task_records="${task_records}${rt_type}|${rt_id}|${rt_file}
+"
+}
+
+validate_artifact_by_type() {
+  va_file=$1
+  va_type=$2
+  cur_file=$va_file
+  cur_task_id=""
+  case $va_type in
+    spec) validate_spec "$va_file" ;;
+    intent) validate_intent "$va_file" ;;
+    evidence) validate_evidence "$va_file" ;;
+    verdict) validate_verdict "$va_file" ;;
+    execute-memory) validate_execute_memory "$va_file" ;;
+    verify-memory) validate_verify_memory "$va_file" ;;
+    harden-candidates) validate_ledger "$va_file" ;;
+    *) return 0 ;;
+  esac
+  if [ "$va_type" != "harden-candidates" ]; then
+    record_task "$va_type" "$va_file" "$cur_task_id"
+  fi
+}
+
+# Ensure a temp root exists only if needed by ledger validation.
+if [ -z "$tmp_root" ]; then
+  tmp_root=$(mktemp -d "${TMPDIR:-/tmp}/swe-lint.XXXXXX") || {
+    echo "swe-lint: cannot create temp dir" >&2
+    exit 1
+  }
+fi
+
+type_for_basename() {
+  case $1 in
+    spec.md) echo spec ;;
+    intent.md) echo intent ;;
+    evidence.md) echo evidence ;;
+    verdict.md) echo verdict ;;
+    execute-memory.md) echo execute-memory ;;
+    verify-memory.md) echo verify-memory ;;
+    harden-candidates.md) echo harden-candidates ;;
+    *) echo "" ;;
+  esac
+}
+
+type_for_template_basename() {
+  case $1 in
+    spec-template.md) echo spec ;;
+    intent-template.md) echo intent ;;
+    evidence-template.md) echo evidence ;;
+    verdict-template.md) echo verdict ;;
+    execute-memory-template.md) echo execute-memory ;;
+    verify-memory-template.md) echo verify-memory ;;
+    harden-candidates-template.md) echo harden-candidates ;;
+    *) echo "" ;;
+  esac
+}
+
+lint_file() {
+  # file [explicit]: explicit files (passed on the command line, as
+  # opposed to a --work directory scan) must be recognized artifacts.
+  lf_file=$1
+  lf_explicit=${2:-0}
+  lf_base=${lf_file##*/}
+  lf_type=$(type_for_basename "$lf_base")
+  if [ -z "$lf_type" ]; then
+    if [ "$lf_explicit" -eq 1 ]; then
+      cur_file=$lf_file
+      fail "unrecognized file: $lf_file"
+      return 1
+    fi
+    return 0
+  fi
+  if [ ! -f "$lf_file" ]; then
+    cur_file=$lf_file
+    fail "file not found"
+    return
+  fi
+  validate_artifact_by_type "$lf_file" "$lf_type"
+}
+
+if [ "$template_mode" -eq 1 ]; then
+  for tname in \
+    spec-template.md \
+    intent-template.md \
+    evidence-template.md \
+    verdict-template.md \
+    execute-memory-template.md \
+    verify-memory-template.md \
+    harden-candidates-template.md
+  do
+    tfile="$templates_dir/$tname"
+    ttype=$(type_for_template_basename "$tname")
+    if [ ! -f "$tfile" ]; then
+      cur_file=$tfile
+      fail "missing template"
+      continue
+    fi
+    validate_artifact_by_type "$tfile" "$ttype"
+  done
+else
+  if [ "$seen_work" -eq 0 ] && [ "$seen_any_file" -eq 0 ]; then
+    work_dir=".work"
+    seen_work=1
+  fi
+
+  if [ "$seen_work" -eq 1 ]; then
+    for rel in \
+      handoff/spec.md \
+      handoff/intent.md \
+      handoff/evidence.md \
+      handoff/verdict.md \
+      memory/execute-memory.md \
+      memory/verify-memory.md \
+      ledger/harden-candidates.md
+    do
+      if [ -f "$work_dir/$rel" ]; then
+        lint_file "$work_dir/$rel"
+      fi
+    done
+  fi
+
+  if [ "$seen_any_file" -eq 1 ]; then
+    while IFS= read -r efile; do
+      [ -n "$efile" ] || continue
+      lint_file "$efile" 1
+    done <<EOF
+$explicit_files
+EOF
+  fi
+
+  # Cross-artifact Task-ID consistency (ledger ignored).
+  if [ -n "$task_records" ]; then
+    expected_id=""
+    expected_desc=""
+    mismatch=0
+    while IFS='|' read -r tr_type tr_id tr_file; do
+      [ -n "$tr_type" ] || continue
+      if [ -z "$expected_id" ]; then
+        expected_id=$tr_id
+        expected_desc="$tr_file"
+      elif [ "$tr_id" != "$expected_id" ]; then
+        cur_file=$tr_file
+        fail "Task-ID mismatch: $tr_id (expected $expected_id from $expected_desc)"
+        mismatch=1
+      fi
+    done <<EOF
+$task_records
+EOF
+    :
+  fi
+fi
+
+if [ "$err_count" -gt 0 ]; then
+  exit 1
+fi
+echo "lint: ok"
+exit 0

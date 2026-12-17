@@ -1,0 +1,305 @@
+#!/bin/sh
+# Manage the pre-implementation snapshot, post-implementation delta, and rollback.
+set -eu
+
+root=$(git rev-parse --show-toplevel 2>/dev/null) || {
+  printf 'swe-snapshot: not inside a git repository\n' >&2
+  exit 1
+}
+cd "$root" || exit 1
+work="$root/.work"
+run="$work/run"
+pre_tree_file="$run/pre-impl.tree"
+delta_file="$run/post-impl.delta"
+viol_file="$run/post-impl.test-violations"
+conflict_file="$run/test-contract-conflict.diff"
+
+if [ $# -lt 1 ]; then
+  printf 'usage: swe-snapshot <save|pre|update|delta|rollback>\n' >&2
+  exit 2
+fi
+cmd=$1
+shift
+if [ $# -gt 0 ]; then
+  printf 'swe-snapshot: unexpected argument: %s\n' "$1" >&2
+  exit 2
+fi
+case "$cmd" in
+  save|pre|update|delta|rollback)
+    ;;
+  *)
+    printf 'swe-snapshot: unknown command: %s\n' "$cmd" >&2
+    exit 2
+    ;;
+esac
+
+cleanup() {
+  rm -f "$run/pre-impl.index" "$run/post-impl.index" 2>/dev/null || :
+  rm -f "$run/.pre-tree.$$" "$run/.globs.$$" "$run/.touched.$$" 2>/dev/null || :
+}
+trap cleanup 0
+trap 'cleanup; exit 1' 1 2 3 15
+
+read_pre_tree() {
+  if [ ! -f "$pre_tree_file" ]; then
+    printf 'swe-snapshot: missing pre-implementation snapshot\n' >&2
+    exit 1
+  fi
+  _tree=$(sed -n '1p' "$pre_tree_file" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+  if [ -z "$_tree" ]; then
+    printf 'swe-snapshot: empty pre-implementation snapshot\n' >&2
+    exit 1
+  fi
+  if [ "$(git cat-file -t "$_tree" 2>/dev/null || true)" != "tree" ]; then
+    printf 'swe-snapshot: invalid pre-implementation snapshot\n' >&2
+    exit 1
+  fi
+  printf '%s\n' "$_tree"
+}
+
+extract_test_globs() {
+  _spec="$work/handoff/spec.md"
+  _intent="$work/handoff/intent.md"
+  if [ -f "$_spec" ] && grep -Eq '^[[:space:]]*-?[[:space:]]*(\*\*)?Test Paths:' "$_spec"; then
+    tr -d '\r' < "$_spec" | awk '
+      function emit(line,   n,a,i) {
+        n = split(line, a, "`")
+        for (i = 2; i <= n; i += 2) {
+          if (a[i] != "") print a[i]
+        }
+      }
+      /^[[:space:]]*-?[[:space:]]*\*\*Test Paths:/ { emit($0); exit }
+      /^[[:space:]]*Test Paths:/ { emit($0); exit }
+    '
+  elif [ -f "$_intent" ]; then
+    tr -d '\r' < "$_intent" | awk '
+      function emit(line,   n,a,i) {
+        n = split(line, a, "`")
+        for (i = 2; i <= n; i += 2) {
+          if (a[i] != "") print a[i]
+        }
+      }
+      /^##[[:space:]]+Test Paths[[:space:]]*$/ { insec=1; next }
+      insec && /^##[[:space:]]/ { exit }
+      insec { emit($0) }
+    '
+  fi
+}
+
+require_test_globs() {
+  # $1 is the file holding the extracted globs. Fail explicitly when a
+  # spec or intent exists but yielded no globs, rather than silently
+  # reporting no test-path violations.
+  if [ ! -s "$1" ] && { [ -f "$work/handoff/spec.md" ] || [ -f "$work/handoff/intent.md" ]; }; then
+    printf 'swe-snapshot: no Test Paths globs found in spec.md or intent.md\n' >&2
+    exit 1
+  fi
+}
+
+glob_match() {
+  case "$2" in
+    *'**/'*)
+      _pat='**/'
+      _pre=${2%%"$_pat"*}
+      _suf=${2#*"$_pat"}
+      if glob_match "$1" "${_pre}*/${_suf}"
+      then
+        return 0
+      fi
+      # The recursive call clobbered the global _pre/_suf; recompute from
+      # this frame's $2 (positional params are per-call) before reusing.
+      _pat='**/'
+      _pre=${2%%"$_pat"*}
+      _suf=${2#*"$_pat"}
+      if glob_match "$1" "${_pre}${_suf}"
+      then
+        return 0
+      fi
+      return 1
+      ;;
+    *)
+      case "$1" in
+        $2) return 0 ;;
+        *) return 1 ;;
+      esac
+      ;;
+  esac
+}
+
+compute_delta() {
+  _pre="$1"
+  _idx="$run/post-impl.index"
+  rm -f "$_idx"
+  GIT_INDEX_FILE="$_idx" git read-tree HEAD
+  GIT_INDEX_FILE="$_idx" git add -A
+  _drc=0
+  GIT_INDEX_FILE="$_idx" git diff-index --cached --no-renames --name-status "$_pre" \
+    > "$delta_file" || _drc=$?
+  case "$_drc" in
+    0|1) ;;
+    *)
+      rm -f "$_idx"
+      printf 'swe-snapshot: unable to compute post-implementation delta\n' >&2
+      exit 1
+      ;;
+  esac
+  rm -f "$_idx"
+}
+
+compute_violations() {
+  _pre="$1"
+  _drc=0
+  GIT_INDEX_FILE="$run/post-impl.index" git diff-index --cached --no-renames --name-only "$_pre" \
+    > "$run/.touched.$$" || _drc=$?
+  case "$_drc" in
+    0|1) ;;
+    *)
+      printf 'swe-snapshot: unable to compute test-path violations\n' >&2
+      exit 1
+      ;;
+  esac
+  extract_test_globs > "$run/.globs.$$"
+  require_test_globs "$run/.globs.$$"
+  : > "$viol_file"
+  while IFS= read -r _p; do
+    [ -n "$_p" ] || continue
+    _hit=0
+    while IFS= read -r _g; do
+      [ -n "$_g" ] || continue
+      if glob_match "$_p" "$_g"; then
+        _hit=1
+        break
+      fi
+    done < "$run/.globs.$$"
+    if [ "$_hit" -eq 1 ]; then
+      printf '%s\n' "$_p" >> "$viol_file"
+    fi
+  done < "$run/.touched.$$"
+}
+
+if [ "$cmd" = "save" ] || [ "$cmd" = "pre" ]; then
+  if [ -e "$pre_tree_file" ]; then
+    printf 'swe-snapshot: pre-implementation snapshot already exists\n' >&2
+    exit 1
+  fi
+  mkdir -p "$run"
+  idx="$run/pre-impl.index"
+  rm -f "$idx" "$run/.pre-tree.$$"
+  GIT_INDEX_FILE="$idx" git read-tree HEAD
+  GIT_INDEX_FILE="$idx" git add -A
+  GIT_INDEX_FILE="$idx" git write-tree > "$run/.pre-tree.$$"
+  mv "$run/.pre-tree.$$" "$pre_tree_file"
+  rm -f "$idx"
+  exit 0
+fi
+
+if [ "$cmd" = "update" ]; then
+  old_tree=$(read_pre_tree)
+  mkdir -p "$run"
+  idx="$run/pre-impl.index"
+  rm -f "$idx" "$run/.pre-tree.$$"
+  GIT_INDEX_FILE="$idx" git read-tree HEAD
+  GIT_INDEX_FILE="$idx" git add -A
+  new_tree=$(GIT_INDEX_FILE="$idx" git write-tree)
+  changed=""
+  if ! changed=$(git diff --name-only "$old_tree" "$new_tree" 2>/dev/null); then
+    rm -f "$idx" "$run/.pre-tree.$$"
+    printf 'swe-snapshot: unable to compare with previous snapshot\n' >&2
+    exit 1
+  fi
+  printf '%s\n' "$new_tree" > "$run/.pre-tree.$$"
+  mv "$run/.pre-tree.$$" "$pre_tree_file"
+  rm -f "$idx" "$run/post-impl.index" "$delta_file" "$viol_file"
+  printf '%s\n' "$changed" | while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    printf 'changed: %s\n' "$p"
+  done
+  exit 0
+fi
+
+if [ "$cmd" = "delta" ]; then
+  pre_tree=$(read_pre_tree)
+  mkdir -p "$run"
+  compute_delta "$pre_tree"
+  extract_test_globs > "$run/.globs.$$"
+  require_test_globs "$run/.globs.$$"
+  : > "$viol_file"
+  cut -f2- "$delta_file" > "$run/.touched.$$"
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    printf 'touched: %s\n' "$p"
+    hit=0
+    while IFS= read -r g; do
+      [ -n "$g" ] || continue
+      if glob_match "$p" "$g"; then
+        hit=1
+        break
+      fi
+    done < "$run/.globs.$$"
+    if [ "$hit" -eq 1 ]; then
+      printf '%s\n' "$p" >> "$viol_file"
+      printf 'violation: %s\n' "$p"
+    fi
+  done < "$run/.touched.$$"
+  exit 0
+fi
+
+# rollback
+pre_tree=$(read_pre_tree)
+mkdir -p "$run"
+idx="$run/post-impl.index"
+rm -f "$idx"
+GIT_INDEX_FILE="$idx" git read-tree HEAD
+GIT_INDEX_FILE="$idx" git add -A
+
+# Always recompute fresh from the current worktree/index rather than
+# trusting cached post-impl.* files, which may be stale.
+compute_violations "$pre_tree"
+
+: > "$conflict_file"
+set --
+while IFS= read -r p; do
+  [ -n "$p" ] || continue
+  set -- "$@" "$p"
+done < "$viol_file"
+
+if [ $# -gt 0 ]; then
+  crc=0
+  GIT_INDEX_FILE="$idx" git diff-index --cached --no-renames -p "$pre_tree" -- "$@" \
+    > "$conflict_file" || crc=$?
+  case "$crc" in
+    0|1) ;;
+    *)
+      rm -f "$idx"
+      printf 'swe-snapshot: unable to write conflict diff\n' >&2
+      exit 1
+      ;;
+  esac
+fi
+
+while IFS= read -r p; do
+  [ -n "$p" ] || continue
+  if git cat-file -e "$pre_tree:$p" 2>/dev/null; then
+    if git cat-file -e "HEAD:$p" 2>/dev/null; then
+      git restore --source="$pre_tree" --staged --worktree -- "$p"
+    else
+      # Path was newly added (untracked) before implementation: restore its
+      # worktree content without staging it in the real index.
+      mkdir -p -- "$(dirname -- "$p")"
+      git show "$pre_tree:$p" > "$p"
+      _mode=$(git ls-tree "$pre_tree" -- "$p" | awk '{ print $1; exit }')
+      if [ "$_mode" = "100755" ]; then
+        chmod +x -- "$p"
+      fi
+      git rm -f --cached --ignore-unmatch -- "$p" >/dev/null 2>&1 || :
+    fi
+  else
+    rm -f -- "$p"
+    git rm -f --cached --ignore-unmatch -- "$p" >/dev/null 2>&1 || :
+  fi
+  printf 'rolled-back: %s\n' "$p"
+done < "$viol_file"
+
+rm -f "$idx"
+printf 'conflict-diff: .work/run/test-contract-conflict.diff\n'
+exit 0

@@ -1,12 +1,17 @@
 # Execution Evidence Bundle
 
+Task-ID: <YYYYMMDD-slug>
+Pass: <n>
+
 ## Terminal State
-`READY_FOR_VERIFY` | `NO_OP` | `ESCALATE`
+<`READY_FOR_VERIFY` | `NO_OP` | `ESCALATE` | `IN_PROGRESS` — one on its own line>
 
 ## Escalation (only when Terminal State is `ESCALATE`)
 - **Conflict:** <exact conflict requiring a human decision>
 - **Options:** <concrete options>
 - **Recommendation:** <recommended option and why>
+- **Conflict Diff:** <path to `.work/run/test-contract-conflict.diff`, or "None">
+- **Decision:** <recorded human decision, or "Pending">
 
 ## 1. Summary of Changes
 <2–4 sentences + compact ASCII/Mermaid diagram if control flow, module seams, or state transitions changed.>

@@ -1,0 +1,274 @@
+#!/bin/sh
+# swe-ledger: revalidate harden ledger probes against HEAD (read-only).
+# POSIX sh + git.
+
+set -u
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ ! -f "$script_dir/swe-lib.sh" ]; then
+  echo "swe-ledger: swe-lib.sh not found next to script" >&2
+  exit 1
+fi
+. "$script_dir/swe-lib.sh"
+
+usage() {
+  cat >&2 <<'EOF'
+usage: swe-ledger revalidate [--ledger <path>]
+EOF
+}
+
+if [ $# -lt 1 ]; then
+  usage
+  exit 2
+fi
+
+subcmd=$1
+shift
+case $subcmd in
+  revalidate) ;;
+  *)
+    echo "swe-ledger: unknown subcommand: $subcmd" >&2
+    usage
+    exit 2
+    ;;
+esac
+
+ledger_path=".work/ledger/harden-candidates.md"
+ledger_explicit=0
+
+while [ $# -gt 0 ]; do
+  case $1 in
+    --ledger)
+      if [ $# -lt 2 ]; then
+        echo "swe-ledger: --ledger requires a path" >&2
+        exit 2
+      fi
+      ledger_path=$2
+      ledger_explicit=1
+      shift 2
+      ;;
+    --ledger=*)
+      ledger_path=${1#--ledger=}
+      ledger_explicit=1
+      shift
+      ;;
+    *)
+      echo "swe-ledger: unexpected argument: $1" >&2
+      usage
+      exit 2
+      ;;
+  esac
+done
+
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || {
+  echo "swe-ledger: not inside a git repository" >&2
+  exit 1
+}
+cd "$repo_root" || {
+  echo "swe-ledger: cannot enter repo root" >&2
+  exit 1
+}
+
+if [ ! -f "$ledger_path" ]; then
+  if [ "$ledger_explicit" -eq 1 ]; then
+    echo "swe-ledger: ledger not found: $ledger_path" >&2
+    exit 1
+  fi
+  echo "entries: 0"
+  exit 0
+fi
+
+tmp_root=$(mktemp -d "${TMPDIR:-/tmp}/swe-ledger.XXXXXX") || {
+  echo "swe-ledger: cannot create temp dir" >&2
+  exit 1
+}
+cleanup() {
+  if [ -n "$tmp_root" ] && [ -d "$tmp_root" ]; then
+    rm -rf "$tmp_root"
+  fi
+}
+trap cleanup EXIT INT TERM HUP
+
+head_line=$(head -n 1 "$ledger_path")
+head_line=$(trim "$head_line")
+if [ "$head_line" != "# Harden Ledger" ]; then
+  echo "swe-ledger: ledger first line must be '# Harden Ledger'" >&2
+  exit 1
+fi
+if ! has_heading "$ledger_path" "## Entries"; then
+  echo "swe-ledger: ledger missing '## Entries'" >&2
+  exit 1
+fi
+
+entries_dir="$tmp_root/entries"
+entry_count=$(split_ledger_entries "$ledger_path" "$entries_dir")
+
+if [ "$entry_count" -eq 0 ]; then
+  echo "entries: 0"
+  exit 0
+fi
+
+# First pass: validate every entry's probe (and required metadata) before running any.
+for ef in "$entries_dir"/*.entry; do
+  [ -e "$ef" ] || continue
+  name=$(entry_name "$ef")
+  if [ -z "$(trim "$name")" ]; then
+    echo "swe-ledger: ledger entry has empty name" >&2
+    exit 1
+  fi
+  for label in "Kind" "Task-IDs" "Status" "Probe" "Seen"; do
+    if ! has_field "$ef" "$label"; then
+      echo "swe-ledger: entry '$name': missing **$label:**" >&2
+      exit 1
+    fi
+  done
+  probe=$(field_value "$ef" "Probe")
+  probe=$(strip_bt "$probe")
+  if ! validate_probe_value "$probe"; then
+    echo "swe-ledger: entry '$name': $PROBE_ERR" >&2
+    exit 1
+  fi
+done
+
+# Extract HEAD content into a temp dir so probes see committed content only.
+head_dir="$tmp_root/head"
+mkdir -p "$head_dir"
+if ! git archive HEAD > "$tmp_root/head.tar" 2>"$tmp_root/archive.err"; then
+  cat "$tmp_root/archive.err" >&2
+  echo "swe-ledger: cannot extract HEAD" >&2
+  exit 1
+fi
+if ! tar -xf "$tmp_root/head.tar" -C "$head_dir"; then
+  echo "swe-ledger: cannot unpack HEAD archive" >&2
+  exit 1
+fi
+
+git_dir=$(git rev-parse --absolute-git-dir 2>/dev/null) || git_dir=$(git rev-parse --git-dir)
+
+# Build a temp index for HEAD so every git grep mode (worktree, --cached,
+# --no-index fallbacks) sees committed content rather than the live index.
+head_index="$tmp_root/head.index"
+if ! GIT_INDEX_FILE="$head_index" git read-tree HEAD 2>"$tmp_root/read-tree.err"; then
+  cat "$tmp_root/read-tree.err" >&2
+  echo "swe-ledger: cannot build HEAD index" >&2
+  exit 1
+fi
+
+idx=0
+for ef in "$entries_dir"/*.entry; do
+  [ -e "$ef" ] || continue
+  idx=$((idx + 1))
+
+  name=$(entry_name "$ef")
+  kind=$(strip_bt "$(field_value "$ef" "Kind")")
+  status=$(strip_bt "$(field_value "$ef" "Status")")
+  probe=$(strip_bt "$(field_value "$ef" "Probe")")
+
+  tasks_raw=$(field_value "$ef" "Task-IDs")
+  tasks_display=""
+  distinct_count=0
+  seen_tasks="|"
+  dates=""
+  old_ifs=$IFS
+  IFS=,
+  for item in $tasks_raw; do
+    IFS=$old_ifs
+    tid=$(strip_bt "$item")
+    if [ -z "$tid" ]; then
+      echo "swe-ledger: entry '$name': empty Task-ID" >&2
+      exit 1
+    fi
+    if ! printf '%s\n' "$tid" | grep -Eq '^[0-9]{8}-[a-z0-9][a-z0-9-]*$'; then
+      echo "swe-ledger: entry '$name': invalid Task-ID: $tid" >&2
+      exit 1
+    fi
+    case $seen_tasks in
+      *"|$tid|"*) ;;
+      *)
+        seen_tasks="${seen_tasks}${tid}|"
+        distinct_count=$((distinct_count + 1))
+        if [ -z "$tasks_display" ]; then
+          tasks_display=$tid
+        else
+          tasks_display="$tasks_display, $tid"
+        fi
+        ;;
+    esac
+    d=$(printf '%s' "$tid" | sed 's/^\(........\).*/\1/')
+    dates="${dates}${d}
+"
+  done
+  IFS=$old_ifs
+
+  if [ "$distinct_count" -lt 1 ]; then
+    echo "swe-ledger: entry '$name': empty Task-IDs" >&2
+    exit 1
+  fi
+  earliest=$(printf '%s' "$dates" | sed '/^$/d' | sort -n | head -n 1)
+  since=$(printf '%s' "$earliest" | sed 's/^\(....\)\(..\)\(..\).*/\1-\2-\3/')
+
+  paths_file="$tmp_root/paths.$idx"
+  : > "$paths_file"
+  seen_text=$(seen_bullets "$ef")
+  while IFS= read -r bullet; do
+    [ -n "$(trim "$bullet")" ] || continue
+    if parse_seen_line "$bullet"; then
+      p=$PSL_PATH
+    elif [ -n "$PSL_BEFORE_AT" ]; then
+      # Fall back to the text before the last @, minus any :line suffix.
+      p=$(printf '%s' "$PSL_BEFORE_AT" | sed 's/:[0-9][0-9]*$//')
+    else
+      p=$(printf '%s' "$bullet" | sed 's/^[[:space:]]*-[[:space:]]*//; s/`//g; s/:[0-9][0-9]*$//')
+      p=$(trim "$p")
+    fi
+    [ -n "$p" ] || continue
+    if ! grep -Fxq -e "$p" "$paths_file"; then
+      printf '%s\n' "$p" >> "$paths_file"
+    fi
+  done <<EOF
+$seen_text
+EOF
+  if [ ! -s "$paths_file" ]; then
+    echo "swe-ledger: entry '$name': no Seen paths" >&2
+    exit 1
+  fi
+
+  probe_rc=0
+  (cd "$head_dir" && unset RIPGREP_CONFIG_PATH && GIT_DIR="$git_dir" GIT_WORK_TREE="$head_dir" GIT_INDEX_FILE="$head_index" sh -c "$probe") >/dev/null 2>&1 || probe_rc=$?
+  case $probe_rc in
+    0)
+      result="HIT"
+      ;;
+    1|2)
+      result="MISS"
+      ;;
+    126|127)
+      echo "swe-ledger: entry '$name': probe command not found/executable (exit $probe_rc): $probe" >&2
+      exit 1
+      ;;
+    *)
+      echo "swe-ledger: entry '$name': probe failed with exit $probe_rc: $probe" >&2
+      exit 1
+      ;;
+  esac
+
+  printf 'entry: %s\n' "$name"
+  printf 'kind: %s\n' "$kind"
+  printf 'tasks: %s (distinct: %s)\n' "$tasks_display" "$distinct_count"
+  printf 'status: %s\n' "$status"
+  printf 'probe: %s\n' "$probe"
+  printf 'result: %s\n' "$result"
+  paths_display=$(tr '\n' ' ' < "$paths_file" | sed 's/[[:space:]]*$//')
+  printf 'paths: %s\n' "$paths_display"
+
+  set --
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    set -- "$@" "$p"
+  done < "$paths_file"
+  printf 'git-log: --since=%s -- %s\n' "$since" "$*"
+  git log --oneline --since="${since}T00:00:00" -- "$@"
+  printf '\n'
+done
+
+exit 0

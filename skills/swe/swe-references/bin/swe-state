@@ -1,0 +1,191 @@
+#!/bin/sh
+# Classify the current SWE task state from artifacts under .work/.
+set -eu
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ ! -f "$script_dir/swe-lib.sh" ]; then
+  printf 'swe-state: swe-lib.sh not found next to script\n' >&2
+  exit 1
+fi
+. "$script_dir/swe-lib.sh"
+
+root=$(git rev-parse --show-toplevel 2>/dev/null) || {
+  printf 'swe-state: not inside a git repository\n' >&2
+  exit 2
+}
+work="$root/.work"
+
+section_has_resolve() {
+  _file=$1
+  _heading=$2
+  _pass=$3
+  [ -n "$_pass" ] || return 1
+  _sec=$(tr -d '\r' < "$_file" | awk -v h="$_heading" '
+    $0 ~ "^##[[:space:]]+" h "[[:space:]]*$" { in_sec=1; next }
+    in_sec && /^##[[:space:]]/ { exit }
+    in_sec { print }
+  ')
+  printf '%s\n' "$_sec" | grep -Eq "Resolves:[[:space:]]*Pass[[:space:]]+${_pass}([^0-9]|\$)"
+}
+
+mem="$work/memory/execute-memory.md"
+spec="$work/handoff/spec.md"
+intent="$work/handoff/intent.md"
+evidence="$work/handoff/evidence.md"
+verdict="$work/handoff/verdict.md"
+
+# No memory => brand new task.
+if [ ! -f "$mem" ]; then
+  printf 'NEW_TASK\n'
+  exit 0
+fi
+
+mem_tid=$(get_field "$mem" "Task-ID")
+if ! valid_tid "$mem_tid"; then
+  printf 'NEW_TASK\n'
+  exit 0
+fi
+
+# Every existing intent source must agree with memory's Task-ID.
+if [ -f "$spec" ]; then
+  ref_tid=$(get_field "$spec" "Task-ID")
+  if [ "$ref_tid" != "$mem_tid" ]; then
+    printf 'NEW_TASK\n'
+    exit 0
+  fi
+fi
+if [ -f "$intent" ]; then
+  ref_tid=$(get_field "$intent" "Task-ID")
+  if [ "$ref_tid" != "$mem_tid" ]; then
+    printf 'NEW_TASK\n'
+    exit 0
+  fi
+fi
+
+# Evidence from another task is stale state.
+if [ -f "$evidence" ]; then
+  ev_tid=$(get_field "$evidence" "Task-ID")
+  if [ "$ev_tid" != "$mem_tid" ]; then
+    printf 'NEW_TASK\n'
+    exit 0
+  fi
+fi
+
+mem_pass=$(get_field "$mem" "Pass")
+if ! is_uint "$mem_pass"; then
+  mem_pass=""
+fi
+
+verdict_tid=""
+verdict_epass=""
+verdict_value=""
+if [ -f "$verdict" ]; then
+  verdict_tid=$(get_field "$verdict" "Task-ID")
+  verdict_epass=$(get_field "$verdict" "Evidence Pass")
+  verdict_value=$(get_field "$verdict" "Verdict")
+  if ! is_uint "$verdict_epass"; then
+    verdict_epass=""
+  fi
+fi
+
+ev_terminal=""
+ev_pass=""
+if [ -f "$evidence" ]; then
+  ev_terminal=$(get_terminal "$evidence")
+  ev_pass=$(get_field "$evidence" "Pass")
+  if ! is_uint "$ev_pass"; then
+    ev_pass=""
+  fi
+  case "$ev_terminal" in
+    READY_FOR_VERIFY|NO_OP|ESCALATE|IN_PROGRESS) ;;
+    *)
+      printf 'swe-state: unknown or missing Terminal State in evidence\n' >&2
+      exit 2
+      ;;
+  esac
+fi
+
+# Current pass comes from evidence when present; malformed evidence has no current pass.
+current_pass="$mem_pass"
+if [ -f "$evidence" ]; then
+  if [ -n "$ev_pass" ]; then
+    current_pass="$ev_pass"
+  else
+    current_pass=""
+  fi
+fi
+
+if [ -f "$evidence" ] && [ "$ev_terminal" = "NO_OP" ]; then
+  printf 'FINISHED\n'
+  exit 0
+fi
+
+# APPROVED verdict matching task + current pass => finished.
+if [ -f "$verdict" ] && [ "$verdict_tid" = "$mem_tid" ] \
+   && [ -n "$verdict_epass" ] && [ -n "$current_pass" ] \
+   && [ "$verdict_epass" -eq "$current_pass" ] \
+   && [ "$verdict_value" = "APPROVED" ]; then
+  printf 'FINISHED\n'
+  exit 0
+fi
+
+if [ ! -f "$evidence" ]; then
+  # Memory exists but evidence is missing: interrupted pass.
+  printf 'INTERRUPTED\n'
+  exit 0
+fi
+
+case "$ev_terminal" in
+  IN_PROGRESS)
+    printf 'INTERRUPTED\n'
+    ;;
+  READY_FOR_VERIFY)
+    if [ -z "$ev_pass" ]; then
+      printf 'NEEDS_VERIFY\n'
+      exit 0
+    fi
+    if [ -f "$verdict" ] && [ "$verdict_tid" = "$mem_tid" ] \
+       && [ -n "$verdict_epass" ]; then
+      if [ "$verdict_epass" -lt "$ev_pass" ] || [ "$verdict_epass" -gt "$ev_pass" ]; then
+        printf 'NEEDS_VERIFY\n'
+      elif [ "$verdict_value" = "CHANGES_REQUIRED" ]; then
+        printf 'CONTINUE\n'
+      elif [ "$verdict_value" = "APPROVED" ]; then
+        printf 'FINISHED\n'
+      else
+        printf 'NEEDS_VERIFY\n'
+      fi
+    else
+      printf 'NEEDS_VERIFY\n'
+    fi
+    ;;
+  ESCALATE)
+    if [ -z "$ev_pass" ]; then
+      printf 'AWAITING_DECISION\n'
+      exit 0
+    fi
+    resolved=0
+    if [ -f "$spec" ] && section_has_resolve "$spec" "Amendments" "$ev_pass"; then
+      resolved=1
+    fi
+    if [ "$resolved" -eq 0 ] && [ -f "$intent" ] \
+       && section_has_resolve "$intent" "Decisions" "$ev_pass"; then
+      resolved=1
+    fi
+    if [ "$resolved" -eq 0 ]; then
+      ev_decision=$(get_field "$evidence" "Decision")
+      if [ -n "$ev_decision" ]; then
+        ev_decision_lc=$(printf '%s' "$ev_decision" | tr '[:upper:]' '[:lower:]')
+        if [ "$ev_decision_lc" != "pending" ]; then
+          resolved=1
+        fi
+      fi
+    fi
+    if [ "$resolved" -eq 1 ]; then
+      printf 'CONTINUE\n'
+    else
+      printf 'AWAITING_DECISION\n'
+    fi
+    ;;
+esac
+exit 0

@@ -1,0 +1,175 @@
+#!/bin/sh
+# Validate and record the base (and optional head) commit for the current task.
+set -eu
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ ! -f "$script_dir/swe-lib.sh" ]; then
+  printf 'swe-base: swe-lib.sh not found next to script\n' >&2
+  exit 1
+fi
+. "$script_dir/swe-lib.sh"
+
+root=$(git rev-parse --show-toplevel 2>/dev/null) || {
+  printf 'swe-base: not inside a git repository\n' >&2
+  exit 1
+}
+work="$root/.work"
+run="$work/run"
+
+base_arg=""
+base_set=0
+head_arg=""
+head_set=0
+check_set=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --check|--validate)
+      check_set=1
+      shift
+      ;;
+    --base)
+      [ $# -ge 2 ] || { printf 'swe-base: --base requires a ref\n' >&2; exit 2; }
+      base_arg=$2
+      base_set=1
+      shift 2
+      ;;
+    --base=*)
+      base_arg=${1#--base=}
+      base_set=1
+      shift
+      ;;
+    --head)
+      [ $# -ge 2 ] || { printf 'swe-base: --head requires a ref\n' >&2; exit 2; }
+      head_arg=$2
+      head_set=1
+      shift 2
+      ;;
+    --head=*)
+      head_arg=${1#--head=}
+      head_set=1
+      shift
+      ;;
+    *)
+      printf 'swe-base: unknown argument: %s\n' "$1" >&2
+      exit 2
+      ;;
+  esac
+done
+
+if [ "$check_set" -eq 1 ] && [ "$base_set" -eq 1 ]; then
+  printf 'swe-base: --check cannot be combined with --base\n' >&2
+  exit 2
+fi
+
+current_head=$(resolve_commit HEAD) || {
+  printf 'swe-base: HEAD is not a valid commit\n' >&2
+  exit 1
+}
+
+head_id=""
+if [ "$head_set" -eq 1 ]; then
+  head_id=$(resolve_commit "$head_arg") || {
+    printf 'swe-base: invalid head ref\n' >&2
+    exit 1
+  }
+fi
+
+target_head="$current_head"
+if [ "$head_set" -eq 1 ]; then
+  target_head=$head_id
+fi
+
+if [ "$check_set" -eq 1 ]; then
+  base_file="$run/base"
+  if [ ! -f "$base_file" ]; then
+    printf 'swe-base: base file missing\n' >&2
+    exit 1
+  fi
+  base_candidate=$(sed -n '1p' "$base_file" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+  if ! is_full_hex "$base_candidate"; then
+    printf 'swe-base: invalid base id\n' >&2
+    exit 1
+  fi
+  base_id=$(resolve_commit "$base_candidate") || {
+    printf 'swe-base: invalid base id\n' >&2
+    exit 1
+  }
+  if ! git merge-base --is-ancestor "$base_id" "$target_head" >/dev/null 2>&1; then
+    printf 'swe-base: base is not an ancestor of head\n' >&2
+    exit 1
+  fi
+  printf 'base: ok\n'
+  exit 0
+fi
+
+if [ "$base_set" -eq 1 ]; then
+  # A pure-hex argument must already be a full 40/64-char object id.
+  case "$base_arg" in
+    *[!0-9a-fA-F]*)
+      ;;
+    *)
+      case "${#base_arg}" in
+        40|64)
+          ;;
+        *)
+          printf 'swe-base: invalid base (must be a full commit id or ref)\n' >&2
+          exit 1
+          ;;
+      esac
+      ;;
+  esac
+  base_id=$(resolve_commit "$base_arg") || {
+    printf 'swe-base: invalid base ref\n' >&2
+    exit 1
+  }
+else
+  base_id=$current_head
+fi
+
+if ! git merge-base --is-ancestor "$base_id" "$target_head" >/dev/null 2>&1; then
+  printf 'swe-base: base is not an ancestor of head\n' >&2
+  exit 1
+fi
+
+base_file="$run/base"
+head_file="$run/head"
+base_write=0
+head_write=0
+
+if [ -f "$base_file" ]; then
+  existing_base=$(sed -n '1p' "$base_file" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+  if [ "$existing_base" != "$base_id" ]; then
+    printf 'swe-base: refusing to overwrite existing base\n' >&2
+    exit 1
+  fi
+else
+  base_write=1
+fi
+
+if [ "$head_set" -eq 1 ]; then
+  if [ -f "$head_file" ]; then
+    existing_head=$(sed -n '1p' "$head_file" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+    if [ "$existing_head" != "$head_id" ]; then
+      printf 'swe-base: refusing to overwrite existing head\n' >&2
+      exit 1
+    fi
+  else
+    head_write=1
+  fi
+fi
+
+if [ "$base_write" -eq 1 ] || [ "$head_write" -eq 1 ]; then
+  mkdir -p "$run"
+fi
+if [ "$base_write" -eq 1 ]; then
+  printf '%s\n' "$base_id" > "$base_file"
+fi
+if [ "$head_write" -eq 1 ]; then
+  printf '%s\n' "$head_id" > "$head_file"
+fi
+
+printf 'base: ok\n'
+if [ "$head_set" -eq 1 ]; then
+  printf 'head: ok\n'
+fi
+exit 0
