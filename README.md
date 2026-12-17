@@ -33,17 +33,21 @@ skills/
 
 ## Software engineering
 
-A five-skill software factory that passes work through a gitignored `.work/handoff/` folder
-(`spec.md` → `evidence.md` → `verdict.md`, with `verify` also writing `harden-candidates.md`
-for `harden`). Read
+A five-skill software factory whose daily feature loop (`spec → execute → verify`) passes work
+through a gitignored `.work/handoff/` folder (`spec.md` → `evidence.md` → `verdict.md`, with a
+human-authored `decision.md` for escalations); the verdict includes blocking issues, advisory
+findings, and residual uncertainty. `verify` also records grounded prevention candidates in
+`.work/ledger/patterns.md`, a gitignored ledger that persists across iterations for periodic
+`harden`. `harden` runs outside the daily loop and is scoped only to linters/structural checks and
+approved permanent prose. Read
 [`skills/swe/PRINCIPLES.md`](skills/swe/PRINCIPLES.md) for the underlying philosophy,
 [`skills/swe/WRITING.md`](skills/swe/WRITING.md) for non-obvious writing guidelines, and
 [`skills/swe/ONBOARDING.md`](skills/swe/ONBOARDING.md) for the end-to-end workflow.
 
 - `skills/swe/spec` - interview to resolve ambiguity, align on project calibration and module seams, and write an execution blueprint to `.work/handoff/spec.md`.
 - `skills/swe/execute` - autonomously implement `.work/handoff/spec.md` (or a direct bug task) slice-by-slice with Red-Green proof, writing `.work/handoff/evidence.md`.
-- `skills/swe/verify` - spawn fresh-context subagents to review the diff against `.work/handoff/spec.md` and architecture standards, prove bugs, produce a 60-second approval summary in `.work/handoff/verdict.md`, and record recurring mistake patterns in `.work/handoff/harden-candidates.md`.
-- `skills/swe/harden` - evaluate the mistake patterns in `.work/handoff/harden-candidates.md` and implement user-approved prevention through executable guardrails.
+- `skills/swe/verify` - spawn fresh-context subagents to review the diff against `.work/handoff/spec.md` and architecture standards, prove bugs, produce a 60-second approval summary in `.work/handoff/verdict.md` (blocking issues, advisory findings, residual uncertainty), and append grounded prevention candidates to `.work/ledger/patterns.md`.
+- `skills/swe/harden` - periodic/on-demand maintenance outside the daily loop that consumes `.work/ledger/patterns.md`, scoped only to linters/structural checks and user-approved permanent prose; resolves ledger entries.
 - `skills/swe/audit` - standalone periodic repository health audit covering architecture, patterns, permanent prose, and guardrails.
 
 ## Stale

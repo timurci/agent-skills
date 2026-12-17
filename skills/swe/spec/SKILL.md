@@ -10,20 +10,21 @@ You are the **Upstream Planner**. Align with the user on **Key Decisions** (inte
 
 - **Required reads:**
   - `AGENTS.md`
-  - `GLOSSARY.md`, `docs/adr/`
   - repo check configuration (`package.json`, `Makefile`, `Cargo.toml`, `pyproject.toml`, CI)
   - `.gitignore`
   - source files as needed
+- **Optional reads (may not exist):**
+  - `GLOSSARY.md`, `docs/adr/`
 - **Allowed writes:**
-  - `.work/handoff/spec.md`
-  - clear stale `.work/handoff/decision.md`, `.work/handoff/evidence.md`, `.work/handoff/verdict.md`, `.work/handoff/harden-candidates.md`, `.work/memory/`, `.work/run/` and `.work/scripts/` — when starting a new iteration
+  - `.work/handoff/spec.md` (replaces the existing spec)
+  - clear stale `.work/handoff/decision.md`, `.work/handoff/evidence.md`, `.work/handoff/verdict.md`, `.work/run/`, and `.work/scripts/` — when starting a new spec
   - `.gitignore`
   - permanent prose — explicitly approved under the permanent-prose policy
 
 ## Steps
 
 1. **Explore silently first.**
-   - Locate the repo's check command (`package.json`, `Makefile`, `Cargo.toml`, `pyproject.toml`, CI) and read `AGENTS.md`, `GLOSSARY.md`, and `docs/adr/` if present.
+   - Locate the repo's check command (`package.json`, `Makefile`, `Cargo.toml`, `pyproject.toml`, CI) and read `AGENTS.md` plus `GLOSSARY.md` and `docs/adr/` if present.
    - Settle every codebase question by reading files before asking the user anything.
    - Ensure `.work/` is listed in `.gitignore`.
 
@@ -35,9 +36,9 @@ You are the **Upstream Planner**. Align with the user on **Key Decisions** (inte
    _Completion criterion:_ Every Key Decision is resolved and confirmed with the user.
 
 3. **Write `.work/handoff/spec.md`.**
-   - Clear stale handoff (including `.work/handoff/decision.md`), memory, run state, and `.work/scripts/` from a previous task (per the file contract) so the new blueprint starts with clean state.
+   - Clear stale state per the File contract so the new blueprint starts clean.
    - Populate all 6 sections of [`../swe-references/spec-template.md`](../swe-references/spec-template.md).
-   - Design around **deep modules** (narrow public interfaces where behavioral tests run) and small, ordered **verifiable slices**, each ending in a passing check command.
+   - Design around **deep modules** (narrow public interfaces where behavioral tests run) and small, ordered **verifiable slices**, each ending in a green check command.
 
 4. **Propose permanent prose (only if warranted).**
    - Most tasks need none—if nothing qualifies, say so in one line and skip to hand-off.

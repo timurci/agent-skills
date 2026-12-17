@@ -26,4 +26,4 @@ Proof Artifacts: `<paths to task-specific scripts retained for verify — includ
 - **Result:** <one-line pass signature or trace summary>
 
 ## 4. Residual Uncertainty & Assumptions
-<Edge cases not covered by runtime verification, external assumptions, or areas to scrutinize. For verify and the human reviewer only — do not copy verdict items, escalation text, or execution-memory dead ends here.>
+<Edge cases not covered by runtime verification, external assumptions, or areas to scrutinize. For verify and the human reviewer only — do not copy verdict items, escalation text, or dead-end notes here.>
