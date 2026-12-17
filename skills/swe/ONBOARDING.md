@@ -1,6 +1,6 @@
 # Personal Software Factory — Onboarding
 
-The `swe/` suite splits software development into **5 single-responsibility skills** that hand off via a gitignored **`.work/`** folder so every phase boundary prompts `/new` (fresh context) before running the next skill—including `execute`→`verify` and `verify`→`execute`. The daily feature loop is `spec → execute → verify`; `harden` and `audit` run periodically outside it. All `.work/` contents are transient, not permanent repository truth.
+The `swe/` skills hand off via a gitignored **`.work/`** folder so every phase boundary prompts `/new` (fresh context) before running the next skill—including `execute`→`verify` and `verify`→`execute`. All `.work/` contents are transient, not permanent repository truth.
 
 - **Handoff artifacts (`.work/handoff/`):**
   - **`.work/handoff/spec.md`** — Task blueprint written only by `spec`, `audit`, or `harden`; read-only for `execute` and `verify`. Schema: [`swe-references/spec-template.md`](swe-references/spec-template.md)
@@ -11,8 +11,6 @@ The `swe/` suite splits software development into **5 single-responsibility skil
 - **Persistent cross-iteration ledger (`.work/ledger/`):**
   - **`.work/ledger/patterns.md`** — Gitignored cross-iteration transient backlog of grounded prevention candidates, preserved across iterations and new specs; not permanent repository truth. `verify` appends/updates entries with change-resilient invariant-level patterns, distinct-iteration counts, latest short commit, and evidence pointer; `harden` consumes and resolves entries periodically. Schema: [`swe-references/patterns-template.md`](swe-references/patterns-template.md)
 - **Run state (`.work/run/`):** `base` and snapshots/diffs managed by [`swe-references/work.sh`](swe-references/work.sh) (`base`, `check-base`, `diff`, `snapshot`, `changed`). Proof scripts live under `.work/scripts/` (retained for `verify`, cleared with stale artifacts on a new `spec` run); temporary review scripts under `.work/tmp/` are removed before returning.
-
-For the underlying philosophy, read [`PRINCIPLES.md`](PRINCIPLES.md).
 
 ## The 5 Skills
 
@@ -27,10 +25,3 @@ For the underlying philosophy, read [`PRINCIPLES.md`](PRINCIPLES.md).
 ## Symlinking into `~/.agents/skills/`
 
 If you symlink each skill individually into `~/.agents/skills/` (e.g., `~/.agents/skills/spec`), also symlink [`swe-references/`](swe-references/) to `~/.agents/skills/swe-references` so relative `../swe-references/...` links resolve identically. `swe-references/` already includes `work.sh`; no separate symlink is needed for the helper.
-
-## Authoritative References
-
-- [`PRINCIPLES.md`](PRINCIPLES.md) — philosophy, Inverted Trust Pyramid, and Robust-vs-Stiff rationale.
-- [`WRITING.md`](WRITING.md) — non-obvious writing guidelines for authoring skills in the suite.
-- [`swe-references/work.sh`](swe-references/work.sh) — shared helper for `.work/run/` base, diff, and snapshot state.
-- [`swe-references/permanent-prose.md`](swe-references/permanent-prose.md) — `AGENTS.md`, `GLOSSARY.md`, and ADR policy.
