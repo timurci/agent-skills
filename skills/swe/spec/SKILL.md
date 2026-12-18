@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Interview on Key Decisions to resolve ambiguity, align on module seams, and write .work/handoff/spec.md.
+description: Interview on Key Decisions to resolve ambiguity, align on module seams, and write .work/handoff/spec.md. Use at the start of a feature or fuzzy change.
 disable-model-invocation: true
 ---
 
@@ -16,9 +16,9 @@ You are the **Upstream Planner**. Align with the user on **Key Decisions** (inte
 - **Optional reads (may not exist):**
   - `GLOSSARY.md`, `docs/adr/`
 - **Allowed writes:**
-  - `.work/handoff/spec.md` (replaces the existing spec)
-  - clear stale `.work/handoff/decision.md`, `.work/handoff/evidence.md`, `.work/handoff/verdict.md`, `.work/run/`, and `.work/scripts/` — when starting a new spec
+  - `.work/handoff/spec.md` (via [`spec-template.md`](../swe-references/spec-template.md))
   - `.gitignore`
+  - temporary scratch files under `.work/tmp/` or `/tmp/<iteration-id>/`
   - permanent prose — explicitly approved under the permanent-prose policy
 
 ## Steps
@@ -36,8 +36,7 @@ You are the **Upstream Planner**. Align with the user on **Key Decisions** (inte
    _Completion criterion:_ Every Key Decision is resolved and confirmed with the user.
 
 3. **Write `.work/handoff/spec.md`.**
-   - Clear stale state per the File contract so the new blueprint starts clean.
-   - Populate all 6 sections of [`../swe-references/spec-template.md`](../swe-references/spec-template.md).
+   - Write the spec per [`spec-template.md`](../swe-references/spec-template.md), populating all 6 sections.
    - Design around **deep modules** (narrow public interfaces where behavioral tests run) and small, ordered **verifiable slices**, each ending in a green check command.
 
 4. **Propose permanent prose (only if warranted).**
@@ -45,4 +44,4 @@ You are the **Upstream Planner**. Align with the user on **Key Decisions** (inte
    - Follow [`../swe-references/permanent-prose.md`](../swe-references/permanent-prose.md) strictly, and list new ADRs in Section 3 of `.work/handoff/spec.md`.
 
 5. **Hand off in a fresh context.**
-   - After writing the spec, prompt the user to run `/new` followed by `/skill:execute` so implementation starts in a clean context (context isolation, §5 of [`../PRINCIPLES.md`](../PRINCIPLES.md)).
+   - After writing the spec, prompt the user to run `/new` followed by `/skill:execute` so implementation starts in a clean context.
