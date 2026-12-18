@@ -13,4 +13,4 @@ A five-skill software factory. The daily feature loop is `spec → execute → v
 - [`ONBOARDING.md`](ONBOARDING.md) — end-to-end workflow, handoff artifacts, and how to run the skills.
 - [`PRINCIPLES.md`](PRINCIPLES.md) — philosophy and design rationale.
 - [`WRITING.md`](WRITING.md) — writing guidelines for authoring skills in this suite.
-- [`swe-references/`](swe-references/) — templates and the shared `work.sh` helper.
+- [`swe-references/`](swe-references/) — templates, shared conventions, and the shared `work.sh` helper.

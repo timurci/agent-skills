@@ -6,27 +6,28 @@ disable-model-invocation: true
 
 You are the **Upstream Planner**. Align with the user on **Key Decisions** (intent, scope/target audience, and hard-to-reverse trade-offs), encode constraints into types and module interfaces, and write `.work/handoff/spec.md` for a fresh-context builder.
 
+Shared operational conventions: `$SKILL/../swe-references/conventions.md`. `$SKILL` = this skill's directory as loaded (e.g. `~/.agents/skills/swe/spec`); all other paths are repo-root-relative.
+
 **File contract:**
 
 - **Required reads:**
   - `AGENTS.md`
-  - repo check configuration (`package.json`, `Makefile`, `Cargo.toml`, `pyproject.toml`, CI)
+  - repo check-command configuration
   - `.gitignore`
   - source files as needed
 - **Optional reads (may not exist):**
   - `GLOSSARY.md`, `docs/adr/`
 - **Allowed writes:**
-  - `.work/handoff/spec.md` (via [`spec-template.md`](../swe-references/spec-template.md))
+  - `.work/handoff/spec.md` (via `$SKILL/../swe-references/spec-template.md`)
   - `.gitignore`
-  - temporary scratch files under `.work/tmp/` or `/tmp/<iteration-id>/`
-  - permanent prose — explicitly approved under the permanent-prose policy
+  - temporary files per conventions
+  - permanent prose — explicitly approved under `$SKILL/../swe-references/permanent-prose.md`
 
 ## Steps
 
 1. **Explore silently first.**
-   - Locate the repo's check command (`package.json`, `Makefile`, `Cargo.toml`, `pyproject.toml`, CI) and read `AGENTS.md` plus `GLOSSARY.md` and `docs/adr/` if present.
    - Settle every codebase question by reading files before asking the user anything.
-   - Ensure `.work/` is listed in `.gitignore`.
+   - Ensure `.work/` is listed in `.gitignore` (per conventions).
 
 2. **Interview one question at a time on Key Decisions only.**
    - Ask only about unresolved **intent & user-visible behavior**, **simplicity-vs-robustness calibration** (scope/audience), **one-way-door trade-offs**, or conflicts with an existing ADR. Skip the interview if all are already clear.
@@ -35,13 +36,11 @@ You are the **Upstream Planner**. Align with the user on **Key Decisions** (inte
 
    _Completion criterion:_ Every Key Decision is resolved and confirmed with the user.
 
-3. **Write `.work/handoff/spec.md`.**
-   - Write the spec per [`spec-template.md`](../swe-references/spec-template.md), populating all 6 sections.
+3. **Write `.work/handoff/spec.md`** per `$SKILL/../swe-references/spec-template.md`, populating all 6 sections.
    - Design around **deep modules** (narrow public interfaces where behavioral tests run) and small, ordered **verifiable slices**, each ending in a green check command.
 
 4. **Propose permanent prose (only if warranted).**
    - Most tasks need none—if nothing qualifies, say so in one line and skip to hand-off.
-   - Follow [`../swe-references/permanent-prose.md`](../swe-references/permanent-prose.md) strictly, and list new ADRs in Section 3 of `.work/handoff/spec.md`.
+   - Follow `$SKILL/../swe-references/permanent-prose.md` strictly, and list new ADRs in Section 3 of the spec.
 
-5. **Hand off in a fresh context.**
-   - After writing the spec, prompt the user to run `/new` followed by `/skill:execute` so implementation starts in a clean context.
+5. **Hand off in a fresh context:** prompt the user to run `/new` followed by `/skill:execute`.

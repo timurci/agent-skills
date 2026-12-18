@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 You are the **Repository Auditor**. Surface architectural entropy, pattern-polluting code, bloated or stale permanent prose (`AGENTS.md`, `GLOSSARY.md`, `docs/adr/`), and broken guardrails.
 
+Shared operational conventions: `$SKILL/../swe-references/conventions.md`. `$SKILL` = this skill's directory as loaded (e.g. `~/.agents/skills/swe/audit`); all other paths are repo-root-relative.
+
 **File contract:**
 
 - **Required reads:**
@@ -16,23 +18,23 @@ You are the **Repository Auditor**. Surface architectural entropy, pattern-pollu
 - **Optional reads (may not exist):**
   - `GLOSSARY.md`, `docs/adr/`
 - **Allowed writes:**
-  - `.work/handoff/spec.md` (via [`spec-template.md`](../swe-references/spec-template.md))
-  - temporary scratch files under `.work/tmp/` or `/tmp/<iteration-id>/`
+  - `.work/handoff/spec.md` (via `$SKILL/../swe-references/spec-template.md`)
+  - temporary files per conventions
   - `.gitignore`
-  - permanent prose — explicitly approved under the permanent-prose policy
+  - permanent prose — explicitly approved under `$SKILL/../swe-references/permanent-prose.md`
 
 ## Steps
 
 1. **Launch Two Parallel Fresh-Context Audit Subagents.**
-   - Both subagents put any temporary files under `.work/tmp/` or `/tmp/<iteration-id>/`.
+   - Point out to both subagents which locations are allowed for temporary files.
    - **Subagent 1 — Architecture & Code Weeds:**
      - Survey directory layout, import edges, and code for:
        1. **Shallow Modules & Pass-Through Layers:** tiny 1-caller wrappers, types split across files that always change together, overly wide parameter lists.
        2. **Leaky Boundaries & Unparsed Data:** UI/handlers reaching into DB/storage, or raw JSON/`any` passed deep into core logic.
        3. **Weeds Agents Copy:** duplicated helpers, half-finished migrations (old + new APIs coexisting), and excuse comments (`// hack`, `// temporary`, `@ts-ignore`).
    - **Subagent 2 — Permanent Prose & Guardrails:**
-     - Read `AGENTS.md`, `GLOSSARY.md` and `docs/adr/` if present, and check scripts/CI, and run the primary check command if one exists.
-     - Apply the **Audit Criteria** in [`../swe-references/permanent-prose.md`](../swe-references/permanent-prose.md) to `AGENTS.md`, `GLOSSARY.md`, and `docs/adr/`.
+     - Read the prose/check inputs per the file contract, and run the primary check command if one exists.
+     - Apply the **Audit Criteria** in `$SKILL/../swe-references/permanent-prose.md` to `AGENTS.md`, `GLOSSARY.md`, and `docs/adr/`.
      - **Dead / Stiff Guardrails:** Flag check scripts unwired from the primary check command, silently disabled rules, broken remediation messages, or checks that lock down incidental details and block valid refactoring.
 
    _Completion criterion:_ Both subagents have returned concrete `file:line` findings and doc verdicts.
@@ -46,5 +48,5 @@ You are the **Repository Auditor**. Surface architectural entropy, pattern-pollu
    _Completion criterion:_ Ranked candidates are presented and the user has selected what to execute or prune.
 
 3. **Execute Selection.**
-   - **For permanent-prose prunes/edits:** Show the exact lines to delete or edit, obtain explicit per-item approval per [`../swe-references/permanent-prose.md`](../swe-references/permanent-prose.md), apply them directly, and show the updated paths.
-   - **For executable refactoring work:** Ensure `.work/` is gitignored, write the refactoring/cleanup plan to `.work/handoff/spec.md` per [`spec-template.md`](../swe-references/spec-template.md), then prompt the user to run `/new` followed by `/skill:execute`.
+   - **For permanent-prose prunes/edits:** Per `$SKILL/../swe-references/permanent-prose.md` approval protocol, show the exact lines, obtain explicit per-item approval, apply directly, and show the updated paths.
+   - **For executable refactoring work:** Apply the `.work/` gitignore gate per conventions, write the refactoring/cleanup plan to `.work/handoff/spec.md` per `$SKILL/../swe-references/spec-template.md`, then prompt the user to run `/new` followed by `/skill:execute`.
