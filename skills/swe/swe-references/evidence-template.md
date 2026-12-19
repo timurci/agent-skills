@@ -2,6 +2,7 @@
 
 ## Terminal State
 `READY_FOR_VERIFY` | `NO_OP` | `ESCALATE`
+- **Pass:** pass:<N> (final recorded pass; on ESCALATE-from-tamper cite the interim tests-only pass:<N>; omit on `NO_OP`)
 
 ## Escalation (only when Terminal State is `ESCALATE`)
 - **Conflict:** <exact conflict requiring a human decision>

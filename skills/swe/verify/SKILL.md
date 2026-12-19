@@ -13,7 +13,7 @@ Shared operational conventions: `$SKILL/../swe-references/conventions.md`. `$SKI
 - **Required existing inputs:**
   - `.work/handoff/spec.md`
   - `.work/handoff/evidence.md`
-  - `.work/run/base` — valid commit and ancestor of `HEAD`
+  - `.work/run/passes.jsonl` — init line plus ≥1 recorded pass
 - **Optional / conditional inputs:**
   - `.work/handoff/decision.md`
   - `.work/handoff/verdict.md`
@@ -23,8 +23,9 @@ Shared operational conventions: `$SKILL/../swe-references/conventions.md`. `$SKI
 - **Allowed writes:**
   - `.work/handoff/verdict.md`
   - `.work/ledger/patterns.md` — per Step 4
-  - `.work/run/verify.diff` — temporary, via `$SKILL/../swe-references/work.sh` diff, removed in Step 4
+  - `.work/run/verify.diff` — temporary, via `$SKILL/../swe-references/work.sh diff --patch base..latest` redirected to `.work/run/verify.diff`, removed in Step 4
   - temporary files per conventions
+- **Allowed `work.sh` commands (orchestrator):** `get`, `diff`, `iteration-id`
 
 ## Steps
 
@@ -32,8 +33,8 @@ Shared operational conventions: `$SKILL/../swe-references/conventions.md`. `$SKI
    - Apply the `.work/` gitignore gate per conventions.
    - Confirm `.work/handoff/spec.md` and `.work/handoff/evidence.md` exist. If either is missing, stop and tell the user to run `/new` then `/skill:spec` or `/skill:execute` (and `/skill:verify` afterward).
    - Gate on the Terminal State in `.work/handoff/evidence.md`: `READY_FOR_VERIFY` → proceed; `NO_OP` → stop and tell the user there is nothing to verify; `ESCALATE` → stop and present the Escalation subsection to the user for a decision; missing or unrecognized Terminal State → stop and ask the user to resume or re-run `/new` followed by `/skill:execute`. Treat every claim in `.work/handoff/evidence.md` as an unverified builder assertion.
-   - Validate the base with `$SKILL/../swe-references/work.sh check-base`; if it is missing, invalid, or not an ancestor of `HEAD`, stop and ask the user. Do not infer the diff from `git status` or `HEAD`.
-   - Build the canonical diff including untracked files with `$SKILL/../swe-references/work.sh diff` (writes `.work/run/verify.diff`). List commits with `git log --oneline "$(cat .work/run/base)"..HEAD`; `git status` is only a staging breakdown, not the diff scope.
+   - Validate `.work/run/passes.jsonl` (init line plus ≥1 pass): the base commit (`$SKILL/../swe-references/work.sh get base`) is an ancestor of `HEAD` (`git merge-base --is-ancestor "$($SKILL/../swe-references/work.sh get base)" HEAD`), status is clean outside `.work/` (`git status --porcelain --untracked-files=normal` empty outside `.work/`), and the `HEAD` tree equals the latest pass tree (`git rev-parse HEAD^{tree}` vs `git rev-parse "$($SKILL/../swe-references/work.sh get latest)^{tree}"`); on any mismatch, stop and ask the user — never infer scope.
+   - Build the canonical diff with `$SKILL/../swe-references/work.sh diff --patch base..latest` redirected to `.work/run/verify.diff`; also run `--stat`/`--name-status` for orientation, and on rework rounds the delta `pass:<N-1>..pass:<N>` (pass numbers from evidence/prior verdict). List pass commits with `git log --oneline "$($SKILL/../swe-references/work.sh get base)..$($SKILL/../swe-references/work.sh get latest)"`; `git status` is only a staging breakdown, not the diff scope.
    - If `.work/handoff/decision.md` is present, treat it as authoritative and pass it to both reviewers alongside the spec.
    - If `.work/handoff/verdict.md` exists, include its active prior findings in both reviewer prompts (reviewers do not read `verdict.md` directly) so they re-check resolution.
 
@@ -56,10 +57,10 @@ Shared operational conventions: `$SKILL/../swe-references/conventions.md`. `$SKI
    - Run the full check suite per conventions. A red full gate is a **Blocking Issue**; a missing unified check command is a prevention candidate (recorded in Step 4).
    - Independently re-run every retained script from `.work/scripts/` listed in evidence §3 against the real built artifact (fresh run); record exact commands + one-line results in the verdict. Failing re-run or missing required proof = **Blocking Issue**; if an artifact cannot be re-run, record why + the uncertainty explicitly — never treat builder-reported results as proof.
    - Re-check any prior findings from `.work/handoff/verdict.md` (when present) and confirm whether they are resolved.
-   - Populate `.work/handoff/verdict.md` per `$SKILL/../swe-references/verdict-template.md`. Reconcile builder claims against verification's own reruns, and record verification's exact commands/results and what it could not verify.
+   - Populate `.work/handoff/verdict.md` per `$SKILL/../swe-references/verdict-template.md`, binding it to the reviewed commit via the `Reviewed:` pin line (pass:<N> + short SHA of `work.sh get latest`). Reconcile builder claims against verification's own reruns, and record verification's exact commands/results and what it could not verify.
      - Set `APPROVED` only when zero blocking issues and zero excuse comments/dead code remain; otherwise set `CHANGES_REQUIRED`.
 
 4. **Update Pattern Ledger, Present Verdict, and Clean Up.**
    - After review/gate/verdict, read `.work/ledger/patterns.md` privately if it exists and merge in the Prevention Candidates (plus any from Step 3) per `$SKILL/../swe-references/patterns-template.md` — reviewers get current review context only; the orchestrator merges/counts privately.
    - Merge semantically overlapping entries; count each distinct code state/iteration once (current `HEAD` = entry's latest observed commit → count unchanged). Preserve unaffected entries; they persist across iterations even when absent from the current diff (`harden` re-grounds them repo-wide at `HEAD`). Create the ledger only if ≥1 candidate; if none and absent, leave it absent.
-   - Present `.work/handoff/verdict.md` to the user. If `CHANGES_REQUIRED`, tell the user to run `/new` followed by `/skill:execute`. On `APPROVED`, stop after presenting the verdict. Optionally note that grounded prevention candidates were recorded in `.work/ledger/patterns.md` for `/skill:harden`. Remove `.work/run/verify.diff` and any scratch files (per conventions).
+   - Present `.work/handoff/verdict.md` to the user. If `CHANGES_REQUIRED`, tell the user to run `/new` followed by `/skill:execute`. On `APPROVED`, after presenting the verdict, offer (do not auto-run) `work.sh squash` + a single commit, or keeping the pass commits as-is, then stop. Optionally note that grounded prevention candidates were recorded in `.work/ledger/patterns.md` for `/skill:harden`. Remove `.work/run/verify.diff` and any scratch files (per conventions).

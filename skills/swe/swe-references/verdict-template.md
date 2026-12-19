@@ -1,5 +1,6 @@
 # Independent Verification Verdict (60-Second Human Review)
 - **Verdict:** `APPROVED` | `CHANGES_REQUIRED`
+- **Reviewed:** pass:<N> (<short sha>)
 - **Blocking Issues:** <Proven/spec-grounded issues only — behavior breaks, failing full gate, spec/decision mismatches, reward-hacked tests, broken module boundaries/ADRs, or missing required proof — with evidence, or "None".>
 - **Advisory (Non-Blocking):** <Taste, speculative edge cases, optional follow-ups, or "None". Never blocks approval.>
 - **Excuse Comments / Dead Code:** <Exact `file:line` locations, or "None".>

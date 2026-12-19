@@ -1,59 +1,377 @@
 #!/usr/bin/env bash
-# Transient .work/run helpers for the swe skill suite. Run from the repo root.
+# Transient .work/run helpers for the swe skill suite.
+# State lives in .work/run/passes.jsonl (gitignored, written only by this script).
+# Safe to run from any subdirectory: the script cds to the repo toplevel first.
 set -euo pipefail
 
 fail() { printf 'work.sh: %s\n' "$*" >&2; exit 1; }
 
-require_base() {
-  [ -s .work/run/base ] || fail "missing .work/run/base (run: work.sh base <ref>)"
-  local base
-  base=$(cat .work/run/base)
-  git cat-file -e "${base}^{commit}" 2>/dev/null || fail "invalid base commit: $base"
-  git merge-base --is-ancestor "$base" HEAD || fail "base commit is not an ancestor of HEAD: $base"
-  printf '%s' "$base"
+if ! repo_root=$(git rev-parse --show-toplevel 2>/dev/null); then
+  fail "not inside a git repository"
+fi
+cd "$repo_root" || fail "cannot cd to repo toplevel: $repo_root"
+
+passes_file=".work/run/passes.jsonl"
+
+tmp_to_clean=""
+cleanup_tmp() {
+  if [ -n "$tmp_to_clean" ]; then
+    rm -f "$tmp_to_clean"
+  fi
+}
+trap cleanup_tmp EXIT
+
+usage() {
+  fail "usage: work.sh {init|iteration-id|record|get <base|pass:<N>|latest>|diff [--patch|--stat|--name-status|--name-only] <lhs..rhs>|squash|undo}"
+}
+
+json_escape() {
+  local s=$1 out="" c i
+  for ((i = 0; i < ${#s}; i++)); do
+    c=${s:i:1}
+    case "$c" in
+      '"') out+='\"' ;;
+      '\') out+='\\' ;;
+      $'\n') out+='\n' ;;
+      $'\r') out+='\r' ;;
+      $'\t') out+='\t' ;;
+      $'\b') out+='\b' ;;
+      $'\f') out+='\f' ;;
+      *)
+        # Escape other control characters as \u00XX; pass the rest through.
+        local code hex
+        LC_ALL=C printf -v code '%d' "'$c"
+        if (( code < 32 )); then
+          printf -v hex '%04x' "$code"
+          out+="\\u$hex"
+        else
+          out+="$c"
+        fi
+        ;;
+    esac
+  done
+  printf '%s' "$out"
+}
+
+# Lowercase, collapse every run of non-[a-z0-9] to one "-", trim "-" at both ends.
+sanitize() {
+  local s=${1,,}
+  printf '%s' "$s" | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//'
+}
+
+extract_str() {
+  local line=$1 key=$2 pattern
+  pattern="\"${key}\":\"([^\"]*)\""
+  if [[ $line =~ $pattern ]]; then
+    printf '%s' "${BASH_REMATCH[1]}"
+  else
+    return 1
+  fi
+}
+
+extract_num() {
+  local line=$1 key=$2 pattern
+  pattern="\"${key}\":([0-9]+)"
+  if [[ $line =~ $pattern ]]; then
+    printf '%s' "${BASH_REMATCH[1]}"
+  else
+    return 1
+  fi
+}
+
+require_passes_file() {
+  [ -s "$passes_file" ] || fail "missing $passes_file (run: work.sh init)"
+}
+
+init_line=""
+require_init_line() {
+  require_passes_file
+  init_line=$(head -n 1 "$passes_file")
+  local t=""
+  t=$(extract_str "$init_line" type || true)
+  [ "$t" = "init" ] || fail "invalid $passes_file: missing init line (run: work.sh init)"
+}
+
+last_line=""
+load_last_line() {
+  require_passes_file
+  last_line=$(tail -n 1 "$passes_file")
+}
+
+assert_clean() {
+  local st
+  st=$(git status --porcelain)
+  [ -z "$st" ] || fail "working tree dirty (git status --porcelain is non-empty)"
+}
+
+latest_pass_line=""
+latest_pass_n=0
+latest_pass_commit=""
+latest_pass_tree=""
+find_latest_pass() {
+  latest_pass_line=""
+  latest_pass_n=0
+  latest_pass_commit=""
+  latest_pass_tree=""
+  local line="" t="" n=""
+  while IFS= read -r line || [ -n "$line" ]; do
+    t=$(extract_str "$line" type || true)
+    [ "$t" = "pass" ] || continue
+    n=$(extract_num "$line" n || true)
+    [ -n "$n" ] || continue
+    if [ "$n" -ge "$latest_pass_n" ]; then
+      latest_pass_n=$n
+      latest_pass_line=$line
+      latest_pass_commit=$(extract_str "$line" commit || true)
+      latest_pass_tree=$(extract_str "$line" tree || true)
+    fi
+  done < "$passes_file"
+  [ -n "$latest_pass_line" ]
+}
+
+# Prints the commit SHA for a label (base|pass:<N>|latest); fails on unknown/missing labels.
+resolve_label() {
+  local label=$1
+  require_init_line
+  local sha=""
+  case "$label" in
+    base)
+      sha=$(extract_str "$init_line" commit || true)
+      [ -n "$sha" ] || fail "invalid init line: missing commit"
+      ;;
+    latest)
+      if ! find_latest_pass; then
+        fail "no passes recorded (label: latest)"
+      fi
+      sha=$latest_pass_commit
+      ;;
+    pass:*)
+      [[ $label =~ ^pass:[0-9]+$ ]] || fail "unknown label: $label"
+      local wanted=${label#pass:}
+      local line="" t="" n=""
+      local found=""
+      while IFS= read -r line || [ -n "$line" ]; do
+        t=$(extract_str "$line" type || true)
+        [ "$t" = "pass" ] || continue
+        n=$(extract_num "$line" n || true)
+        [ -n "$n" ] || continue
+        if [ "$n" -eq "$wanted" ]; then
+          found=$line
+        fi
+      done < "$passes_file"
+      [ -n "$found" ] || fail "no such pass label: $label"
+      sha=$(extract_str "$found" commit || true)
+      [ -n "$sha" ] || fail "invalid pass line for label: $label"
+      ;;
+    *)
+      fail "unknown label: $label"
+      ;;
+  esac
+  git cat-file -e "${sha}^{commit}" 2>/dev/null || fail "commit object missing for label $label: $sha"
+  printf '%s' "$sha"
+}
+
+branch_json_value() {
+  local b=""
+  b=$(git branch --show-current 2>/dev/null || true)
+  if [ -n "$b" ]; then
+    printf '"%s"' "$(json_escape "$b")"
+  else
+    printf 'null'
+  fi
 }
 
 cmd=${1:-}
+[ -n "$cmd" ] || usage
+shift
+
 case "$cmd" in
-  base)
-    [ $# -eq 2 ] || fail "usage: work.sh base <ref>"
+  init)
+    [ $# -eq 0 ] || fail "usage: work.sh init"
+    if ! head_sha=$(git rev-parse HEAD 2>/dev/null); then
+      fail "no HEAD commit (cannot init)"
+    fi
+    head_tree=$(git rev-parse 'HEAD^{tree}')
+    branch_raw=$(git branch --show-current 2>/dev/null || true)
+    parts=()
+    if [ -n "$branch_raw" ]; then
+      seg=$(sanitize "$branch_raw")
+      if [ -n "$seg" ]; then
+        parts+=("$seg")
+      fi
+    fi
+    repo_seg=$(sanitize "$(basename "$repo_root")")
+    if [ -n "$repo_seg" ]; then
+      parts+=("$repo_seg")
+    fi
+    parts+=("${head_sha:0:5}")
+    iteration_id=""
+    for part in "${parts[@]}"; do
+      if [ -z "$iteration_id" ]; then
+        iteration_id=$part
+      else
+        iteration_id="$iteration_id-$part"
+      fi
+    done
+    branch_json=$(branch_json_value)
     mkdir -p .work/run
-    git rev-parse --verify "${2}^{commit}" > .work/run/base
-    cat .work/run/base
+    printf '{"v":1,"type":"init","iteration_id":"%s","branch":%s,"commit":"%s","tree":"%s"}\n' \
+      "$iteration_id" "$branch_json" "$head_sha" "$head_tree" > "$passes_file"
+    printf '%s\n' "$iteration_id"
     ;;
-  check-base)
-    base=$(require_base)
-    printf '%s\n' "$base"
+
+  iteration-id)
+    [ $# -eq 0 ] || fail "usage: work.sh iteration-id"
+    require_init_line
+    id_value=$(extract_str "$init_line" iteration_id || true)
+    [ -n "$id_value" ] || fail "missing iteration_id in $passes_file"
+    printf '%s\n' "$id_value"
     ;;
+
+  record)
+    [ $# -eq 0 ] || fail "usage: work.sh record"
+    require_init_line
+    load_last_line
+    last_type=$(extract_str "$last_line" type || true)
+    if [ "$last_type" = "squashed" ]; then
+      fail "iteration closed by squash; cannot record"
+    fi
+    assert_clean
+    if ! head_sha=$(git rev-parse HEAD 2>/dev/null); then
+      fail "no HEAD commit"
+    fi
+    head_tree=$(git rev-parse 'HEAD^{tree}')
+    pred_commit=$(extract_str "$init_line" commit || true)
+    [ -n "$pred_commit" ] || fail "invalid init line: missing commit"
+    next_n=1
+    if find_latest_pass; then
+      pred_commit=$latest_pass_commit
+      next_n=$((latest_pass_n + 1))
+    fi
+    [ "$head_sha" != "$pred_commit" ] || fail "HEAD equals predecessor commit; nothing to record"
+    git merge-base --is-ancestor "$pred_commit" HEAD || fail "predecessor commit is not an ancestor of HEAD: $pred_commit"
+    branch_json=$(branch_json_value)
+    mkdir -p .work/run
+    printf '{"v":1,"type":"pass","n":%s,"branch":%s,"commit":"%s","tree":"%s"}\n' \
+      "$next_n" "$branch_json" "$head_sha" "$head_tree" >> "$passes_file"
+    printf 'Recorded last commit as pass:%s\n' "$next_n"
+    ;;
+
+  get)
+    [ $# -eq 1 ] || fail "usage: work.sh get <base|pass:<N>|latest>"
+    sha=$(resolve_label "$1")
+    printf '%s\n' "$sha"
+    ;;
+
   diff)
-    base=$(require_base)
+    mode="--patch"
+    range=""
+    for arg in "$@"; do
+      case "$arg" in
+        --patch | --stat | --name-status | --name-only)
+          mode=$arg
+          ;;
+        --*)
+          fail "unknown diff flag: $arg"
+          ;;
+        *)
+          [ -z "$range" ] || fail "usage: work.sh diff [--patch|--stat|--name-status|--name-only] <lhs..rhs>"
+          range=$arg
+          ;;
+      esac
+    done
+    [ -n "$range" ] || fail "usage: work.sh diff [--patch|--stat|--name-status|--name-only] <lhs..rhs>"
+    if [[ $range == *"..."* ]]; then
+      sep="..."
+      lhs=${range%%...*}
+      rhs=${range#*...}
+    elif [[ $range == *".."* ]]; then
+      sep=".."
+      lhs=${range%%..*}
+      rhs=${range#*..}
+    else
+      fail "diff range must contain '..' or '...': $range"
+    fi
+    [ -n "$lhs" ] && [ -n "$rhs" ] || fail "invalid diff range: $range"
+    lhs_sha=$(resolve_label "$lhs")
+    rhs_sha=$(resolve_label "$rhs")
+    git -c color.ui=never diff --no-ext-diff --no-textconv "$mode" "${lhs_sha}${sep}${rhs_sha}"
+    ;;
+
+  squash)
+    [ $# -eq 0 ] || fail "usage: work.sh squash"
+    require_init_line
+    load_last_line
+    last_type=$(extract_str "$last_line" type || true)
+    if [ "$last_type" = "squashed" ]; then
+      fail "iteration already squashed"
+    fi
+    if ! find_latest_pass; then
+      fail "no passes to squash"
+    fi
+    squash_n=$latest_pass_n
+    squash_commit=$latest_pass_commit
+    squash_tree=$latest_pass_tree
+    assert_clean
+    head_tree=$(git rev-parse 'HEAD^{tree}')
+    [ "$head_tree" = "$squash_tree" ] || fail "HEAD tree differs from latest pass tree; refusing to squash"
+    base_commit=$(extract_str "$init_line" commit || true)
+    [ -n "$base_commit" ] || fail "invalid init line: missing commit"
+    git cat-file -e "${base_commit}^{commit}" 2>/dev/null || fail "base commit object missing: $base_commit"
+    git reset --soft "$base_commit"
+    printf '{"v":1,"type":"squashed","through_pass":%s,"commit":"%s"}\n' \
+      "$squash_n" "$squash_commit" >> "$passes_file"
+    printf 'Squashed through pass:%s to base; changes staged\n' "$squash_n"
+    ;;
+
+  undo)
+    [ $# -eq 0 ] || fail "usage: work.sh undo"
+    require_init_line
+    load_last_line
+    last_type=$(extract_str "$last_line" type || true)
+    if [ "$last_type" = "squashed" ]; then
+      fail "iteration closed by squash; cannot undo"
+    fi
+    [ "$last_type" = "pass" ] || fail "no pass to undo"
+    undo_n=$(extract_num "$last_line" n || true)
+    undo_commit=$(extract_str "$last_line" commit || true)
+    [ -n "$undo_n" ] && [ -n "$undo_commit" ] || fail "invalid pass line: $last_line"
+    pass_commits=()
+    line=""
+    t=""
+    while IFS= read -r line || [ -n "$line" ]; do
+      t=$(extract_str "$line" type || true)
+      if [ "$t" = "pass" ]; then
+        c=$(extract_str "$line" commit || true)
+        pass_commits+=("$c")
+      fi
+    done < "$passes_file"
+    [ "${#pass_commits[@]}" -ge 1 ] || fail "no pass to undo"
+    if [ "${#pass_commits[@]}" -ge 2 ]; then
+      pred_commit=${pass_commits[$(( ${#pass_commits[@]} - 2 ))]}
+    else
+      pred_commit=$(extract_str "$init_line" commit || true)
+      [ -n "$pred_commit" ] || fail "invalid init line: missing commit"
+    fi
+    if ! head_sha=$(git rev-parse HEAD 2>/dev/null); then
+      fail "no HEAD commit"
+    fi
+    [ "$head_sha" = "$undo_commit" ] || fail "HEAD does not equal pass:$undo_n commit; refusing to undo"
     mkdir -p .work/run
-    rm -f .work/run/verify.index .work/run/verify.diff
-    GIT_INDEX_FILE=.work/run/verify.index git read-tree "$base"
-    GIT_INDEX_FILE=.work/run/verify.index git add -A
-    GIT_INDEX_FILE=.work/run/verify.index git diff --cached "$base" > .work/run/verify.diff
-    rm -f .work/run/verify.index
-    printf '%s\n' .work/run/verify.diff
+    tmp_to_clean=$(mktemp ".work/run/.passes.jsonl.XXXXXX")
+    total_lines=$(awk 'END {print NR}' "$passes_file")
+    if [ "$total_lines" -gt 1 ]; then
+      head -n $((total_lines - 1)) "$passes_file" > "$tmp_to_clean"
+    else
+      : > "$tmp_to_clean"
+    fi
+    git reset --soft "$pred_commit"
+    mv "$tmp_to_clean" "$passes_file"
+    tmp_to_clean=""
+    printf 'Undid pass:%s\n' "$undo_n"
     ;;
-  snapshot)
-    mkdir -p .work/run
-    rm -f .work/run/pre-impl.index
-    GIT_INDEX_FILE=.work/run/pre-impl.index git read-tree HEAD
-    GIT_INDEX_FILE=.work/run/pre-impl.index git add -A
-    GIT_INDEX_FILE=.work/run/pre-impl.index git write-tree > .work/run/pre-impl.tree
-    rm -f .work/run/pre-impl.index
-    cat .work/run/pre-impl.tree
-    ;;
-  changed)
-    [ -s .work/run/pre-impl.tree ] || fail "missing .work/run/pre-impl.tree (run: work.sh snapshot)"
-    tree=$(cat .work/run/pre-impl.tree)
-    rm -f .work/run/post-impl.index
-    GIT_INDEX_FILE=.work/run/post-impl.index git read-tree HEAD
-    GIT_INDEX_FILE=.work/run/post-impl.index git add -A
-    GIT_INDEX_FILE=.work/run/post-impl.index git diff-index --name-status "$tree"
-    rm -f .work/run/post-impl.index
-    ;;
+
   *)
-    fail "usage: work.sh {base <ref>|check-base|diff|snapshot|changed}"
+    usage
     ;;
 esac

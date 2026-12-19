@@ -24,6 +24,7 @@ Shared operational conventions: `$SKILL/../swe-references/conventions.md`. `$SKI
   - `.work/ledger/patterns.md` — housekeeping per Steps 1 and 3 (filtered, resolved, and explicitly rejected entries removed; deferred/unapproved entries left in place). Guardrail/prose implementations still require explicit user approval (Steps 2–3).
   - `.gitignore`
   - permanent prose — explicitly approved under `$SKILL/../swe-references/permanent-prose.md`
+- **Allowed `work.sh` commands:** `init` (when writing a fresh spec, per `$SKILL/../swe-references/spec-template.md`), `iteration-id`
 
 ## Robust-vs-Stiff Filter
 

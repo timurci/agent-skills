@@ -3,11 +3,12 @@
 <!--
 Spec-writing guide — shared by `/skill:spec`, `/skill:audit`, and `/skill:harden`; delete this block in the filled spec:
 1. If an existing spec records an `Iteration ID`, remove `/tmp/<previous-id>/` if present (best effort) before clearing stale state.
-2. Assign a short random readable iteration slug with a random suffix (unique in shared `/tmp`). Record it below.
-3. Clear stale `.work/handoff/`, `.work/run/`, `.work/scripts/`, and `.work/tmp/` — preserving `.work/ledger/` — then write the filled spec to `.work/handoff/spec.md`.
+2. Clear stale `.work/handoff/`, `.work/run/`, `.work/scripts/`, and `.work/tmp/` — preserving `.work/ledger/`.
+3. Run `$SKILL/../swe-references/work.sh init` and copy its stdout verbatim into the `Iteration ID:` header below.
+4. Write the filled spec to `.work/handoff/spec.md`.
 -->
 
-**Iteration ID:** <short readable slug assigned when this spec is written; used for global temporary files under `/tmp/<id>/`>
+**Iteration ID:** <value printed by `work.sh init` when this spec is written; used for global temporary files under `/tmp/<id>/`>
 
 ## 1. Intent & Outcome
 

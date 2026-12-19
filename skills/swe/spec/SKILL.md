@@ -22,6 +22,7 @@ Shared operational conventions: `$SKILL/../swe-references/conventions.md`. `$SKI
   - `.gitignore`
   - temporary files per conventions
   - permanent prose — explicitly approved under `$SKILL/../swe-references/permanent-prose.md`
+- **Allowed `work.sh` commands:** `init` (when writing a fresh spec, per `$SKILL/../swe-references/spec-template.md`), `iteration-id`
 
 ## Steps
 
