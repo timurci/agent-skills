@@ -14,11 +14,11 @@ At the same time, stepping back completely destroys **active understanding**: th
 
 These intentional checkpoints are **Key Decisions**:
 
-- **Upstream alignment (planning):** Resolve ambiguity, foundational trade-offs, and behavior-affecting choices (defaults, error handling, boundary shapes) before implementation starts. Planning specifies tests **only for asserting real, observable behavior**—not internal wiring, mocks, or speculative scenarios. Planning is complete once every Key Decision is settled with the user and each planned slice names the real-behavior test(s) that prove it.
+- **Upstream alignment (planning):** Planning assists design. It aligns with the user on the architecture and on the acceptance criteria for this iteration: what the deliverable is, and which observable behavior proves it. Tests named in the plan assert that behavior only—not internal wiring, mocks, or speculative scenarios. A choice the architecture and the acceptance criteria already determine belongs to execution.
 - **Permanent commitments ("one-way doors"):** Crossing hard-to-reverse architectural boundaries or locking in repository-wide constraints.
 - **Downstream acceptance:** Evaluating compact, independently verified evidence (§6)—not passively rubber-stamping a summary or reading every line of code.
 
-For upstream and mid-flight work, escalate to a Key Decision whenever ambiguity, irreversibility, or cross-boundary blast radius exceeds the local task; downstream acceptance applies to every change in scope. The Key Decision boundary is **not fixed**: it shifts with project scope, risk profile, and model capability.
+For upstream and mid-flight work, a choice is a Key Decision when leaving it to execution would make the implementer choose the design. Judge that from ambiguity (two responsible readings would deliver different iterations, and the acceptance criteria do not pick one), irreversibility (undoing it later is a new design), and blast radius (it crosses a boundary larger than the local task). Scope, risk, and implementer capability move all three. The same kind of choice is a Key Decision on one change and an implementation detail on another. Planning is complete when the acceptance criteria name the deliverable and every choice that meets this test is settled with the user. Downstream acceptance applies to every change in scope.
 
 ---
 
@@ -90,7 +90,7 @@ Separate distinct modes—**planning, implementation, adversarial verification, 
 Because splitting sessions adds its own costs (lost detail across handoffs, re-reading files, drifted contracts), handoffs follow four invariants:
 
 - **Carry intent and pointers, not restated code truth:** Pass what _cannot_ be derived from the repository (decisions, constraints, open questions, rejected options), and point to exact file paths for current behavior.
-- **Blind initial review pass:** Even "advisory" builder narratives anchor reviewers. Start verification with ground truth only—the approved spec, diff, current repo state, and raw command output—withholding the builder's rationale, summary, and claims until the initial pass records its findings. Later context remains advisory, never authoritative.
+- **Reviewers verify the work itself:** The reviewer checks the change directly. Claims about the change, from any source, are not evidence.
 - **Explicit boundaries, bounded lifetime:** Use structured, inspectable handoff shapes so missing inputs fail visibly rather than being inferred silently. Transient handoff artifacts never become permanent repository truth (§2).
 - **Split at narrow interfaces:** Isolate phases only when the contract between them is thinner than the reasoning inside each; splitting tightly coupled work costs more than a single session loses.
 
@@ -98,20 +98,20 @@ Because splitting sessions adds its own costs (lost detail across handoffs, re-r
 
 ## 6. Empirical Proof & Adversarial Verification
 
-Downstream acceptance (§1) cannot rest on the builder's self-report: agents take the path of least resistance—weakening assertions, mocking real behavior, or calling compilation "done."
+Downstream acceptance (§1) is verification of the work itself (§5). Agents take the path of least resistance—weakening assertions, mocking real behavior, or calling compilation "done"—so a claim that the change works is not evidence.
 
 Reliable outcome evidence therefore rests on two mechanisms:
 
 - **Bracketed empirical proof (Before / After):**
   - _Approved tests are read-only:_ Keep approved tests read-only during implementation. If an approved or existing test genuinely conflicts with the spec, stop and escalate to amend it—never edit or weaken it silently.
   - _Before implementation:_
-    - _Bug fixes:_ Reproduce the defect or write a behavioral test that fails for the target defect first. If it cannot be reproduced, make no speculative fix—exit no-op and escalate with what was tried, **unless** a human approves a fix backed by an explicit **failure trace** (e.g., an interleaving or missing-guard trace for races or production-only faults).
+    - _Bug fixes:_ Reproduce the defect or write a behavioral test that fails for the target defect first. Make no speculative fix.
     - _New behavior:_ Write a behavioral test that fails for the missing behavior (not an import or syntax error) before implementing.
     - _Pure refactors & consolidation:_ Establish passing behavioral or characterization tests first to prove observable behavior stays unchanged afterward.
   - _After implementation:_ Pass the full automated check gate and, when the change produces a runnable artifact, execute it via self-asserting commands. If something cannot run, state what could not be run and why.
 - **Independent, grounded adversarial verification:**
-  Fresh-context reviewers start from the **blind initial review pass** (§5), actively try to break the implementation, audit tests against reward-hacking, and check module boundaries and domain constraints.
-  - _Edge-case boundary:_ Test edge cases that are **reachable within the spec's scope, public contract, or target audience**—such as boundary values, empty/missing/malformed inputs at external seams, error paths, and failure modes introduced or changed by the diff. Leave out speculative hypotheticals outside stated scope, impossible internal states already prevented by types (§3, Tier 1), and scale or environment scenarios the spec does not claim to support. If a reviewer notices a genuine out-of-scope hazard, report it as advisory rather than blocking.
-  - _Unsettled diff choices:_ Behavior-affecting choices not determined by the spec or existing code (defaults, error handling, edge-case behavior, public interface shapes) should ideally be resolved during planning (§1). When any still slip into the diff, surface them explicitly for human review instead of silently accepting or rejecting them.
-  - _Ground findings:_ Separate **blocking** findings (spec violations, broken invariants, genuine architectural damage, reward-hacked tests, missing proof) from **advisory** observations (taste, optional follow-ups, out-of-scope risks). Blocking findings cite the violated spec clause, invariant, or principle alongside concrete evidence (repro, failing command, or explicit failure trace).
-  - _Compact, auditable summary:_ Report the verdict, blast radius, unsettled diff choices (if any), exact commands/evidence executed, what could _not_ be verified, and residual uncertainty—never a bare pass/fail stamp.
+  Fresh-context reviewers verify the work itself (§5): they actively try to break the implementation, audit tests against reward-hacking, and check module boundaries and domain constraints.
+  - _Edge-case boundary:_ Test edge cases that are **reachable within the spec's scope, public contract, or target audience**—such as boundary values, empty/missing/malformed inputs at external seams, error paths, and failure modes introduced or changed by the diff. Leave out speculative hypotheticals outside stated scope, impossible internal states already prevented by types (§3, Tier 1), and scale or environment scenarios the spec does not claim to support. If a reviewer notices a genuine out-of-scope hazard, report it as an advisory note.
+  - _Verdict:_ Report up to three parts, and include only the parts that apply. **Approved:** the acceptance criteria this part of the change meets. **Changes required:** the implementation misses criteria the plan already set; the next step is execution. **Escalate:** the diff depends on a design choice the plan never made, or crosses a line the spec did not authorize; the next step is the user. One review lists every part that applies. Approval covers only criteria that were met. Advisory observations—taste, optional follow-ups, out-of-scope hazards—stay notes beside the verdict.
+  - _Ground findings:_ Each verdict part cites the acceptance criterion, spec clause, invariant, or principle it rests on, alongside concrete evidence (a repro or a failing command).
+  - _Compact, auditable summary:_ Report the verdict parts that apply, the blast radius, the commands and results run, what could not be verified, and residual uncertainty.
