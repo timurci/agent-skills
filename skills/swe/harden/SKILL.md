@@ -8,7 +8,7 @@ You are the **Prevention & Guardrail Designer**. Evaluate candidates from the cr
 
 **Scope:** Only **Linters & Structural Checks** and **Permanent Prose** (strict last resort). Candidates that would require types/module-API design or behavioral regression tests are out of harden scope: drop each with a one-line reason (normal `/skill:plan` or `/skill:audit` can handle those).
 
-Shared operational conventions: `$SKILL/../swe-references/conventions.md`. `$SKILL` = this skill's directory as loaded (e.g. `~/.agents/skills/swe/harden`); all other paths are repo-root-relative. Below, `work.sh` is that shorthand.
+Shared operational conventions: `$SKILL/references/conventions.md`. `$SKILL` = this skill's directory as loaded (e.g. `~/.agents/skills/harden`); all other paths are repo-root-relative. Below, `work.sh` is that shorthand.
 
 **File contract:**
 
@@ -19,19 +19,19 @@ Shared operational conventions: `$SKILL/../swe-references/conventions.md`. `$SKI
   - recent commits
   - source files and current violations as needed
 - **Optional reads (may not exist):**
-  - `.work/ledger/patterns.md` — per `$SKILL/../swe-references/patterns-template.md` (transient backlog, not permanent truth, per conventions)
+  - `.work/ledger/patterns.md` — per `$SKILL/references/patterns-template.md` (transient backlog, not permanent truth, per conventions)
   - `GLOSSARY.md`, `docs/adr/` — when prose is considered
 - **Allowed writes:**
-  - `.work/handoff/spec.md` (via `$SKILL/../swe-references/spec-template.md`)
+  - `.work/handoff/spec.md` (via `$SKILL/references/spec-template.md`)
   - temporary files per conventions
   - `.work/ledger/patterns.md` — housekeeping per Steps 1–3: remove entries resolved by an approved plan/prose change, filtered out as ungrounded/stiff/out-of-scope, or explicitly rejected; leave deferred/unselected entries in place. Guardrail/prose implementations still require explicit user approval (Steps 2–3).
   - `.gitignore`
-  - permanent prose — explicitly approved under `$SKILL/../swe-references/permanent-prose.md`
+  - permanent prose — explicitly approved under `$SKILL/references/permanent-prose.md`
 - **Allowed `work.sh` commands:** `init` (once, immediately before writing a fresh spec, per conventions), `iteration-id`
 
 ## Robust-vs-Stiff Filter
 
-Drop any candidate that **makes the repo stiff** (calcifies incidental details, blocks valid refactoring, or over-promotes a one-off correction) rather than **robust** (protects a real invariant or boundary), per `PRINCIPLES.md` §4. Prefer the smallest guard that protects the invariant; permanent prose is a last resort satisfying `$SKILL/../swe-references/permanent-prose.md`.
+Drop any candidate that **makes the repo stiff** (calcifies incidental details, blocks valid refactoring, or over-promotes a one-off correction) rather than **robust** (protects a real invariant or boundary), per `PRINCIPLES.md` §4. Prefer the smallest guard that protects the invariant; permanent prose is a last resort satisfying `$SKILL/references/permanent-prose.md`.
 
 ## Steps
 
@@ -46,7 +46,7 @@ Drop any candidate that **makes the repo stiff** (calcifies incidental details, 
    - For each proposal, show:
      - `[check | prose]` one-sentence summary + `file:line`/command/concrete-friction evidence.
      - **Why robust (not stiff):** the invariant protected.
-     - **Proposed guard:** the smallest check (a named linter rule or deterministic script whose failure names what failed, why, and what to use instead) or the exact full prose draft or exact prune/delete lines under `$SKILL/../swe-references/permanent-prose.md`. List out-of-scope candidates as dropped with their one-line reason.
+     - **Proposed guard:** the smallest check (a named linter rule or deterministic script whose failure names what failed, why, and what to use instead) or the exact full prose draft or exact prune/delete lines under `$SKILL/references/permanent-prose.md`. List out-of-scope candidates as dropped with their one-line reason.
    - Ask the user which proposals to approve, reject, or defer, and wait for their selection. With exact prose text shown, Step 2 per-item approval satisfies the `permanent-prose.md` approval protocol.
 
    _Completion criterion:_ Each surviving candidate was presented, or Step 1 already stopped because none survived. The user has approved, rejected, or deferred each presented item. If none were approved, remove explicitly rejected entries, leave deferred ones, do not write a spec or edit prose, and stop.
@@ -57,7 +57,7 @@ Drop any candidate that **makes the repo stiff** (calcifies incidental details, 
    - **Linters and structural checks (if any approved):**
      - If `.work/` holds an open iteration (spec, pass, or evidence), confirm with the user before `init`, which clears that state except `.work/ledger/` (per conventions).
      - Run `work.sh init` once immediately before writing a single spec covering all approved check items; do not run it per item.
-     - Write one `.work/handoff/spec.md` per `$SKILL/../swe-references/spec-template.md` from that init stdout:
+     - Write one `.work/handoff/spec.md` per `$SKILL/references/spec-template.md` from that init stdout:
        - §1 Intent/outcome and §2 scope/non-goals for the guard.
        - §3 Public Seam and Boundary Parsing are `None` (a guard must not change a module API; that is out of scope); Relevant ADRs are `None` or referenced ADR paths.
        - §4 one ordered slice per approved check: _Red test / baseline seam test_ is the red linter/structural-script command rejecting the targeted mistake (or existing-violation baseline); _Implementation_ is wiring the linter rule/script into the check command; _Verification command_ is the guard command.

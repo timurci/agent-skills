@@ -1,0 +1,1 @@
+../../shared/references/memory-template.md

@@ -1,0 +1,1 @@
+../../shared/references/patterns-template.md

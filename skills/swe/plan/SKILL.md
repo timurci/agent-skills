@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 You are the **Upstream Planner**. Align with the user on **Key Decisions**, derive the rest, and write a finalized `.work/handoff/spec.md`. The builder and the reviewer take that spec as the finished contract. Record what the user explicitly agreed, and which alternatives were rejected, in `.work/memory/` for a revisit of this same iteration.
 
-Shared operational conventions: `$SKILL/../swe-references/conventions.md`. `$SKILL` = this skill's directory as loaded (e.g. `~/.agents/skills/swe/plan`); all other paths are repo-root-relative.
+Shared operational conventions: `$SKILL/references/conventions.md`. `$SKILL` = this skill's directory as loaded (e.g. `~/.agents/skills/plan`); all other paths are repo-root-relative.
 
 **File contract:**
 
@@ -19,11 +19,11 @@ Shared operational conventions: `$SKILL/../swe-references/conventions.md`. `$SKI
   - `GLOSSARY.md`, `docs/adr/`
   - `.work/memory/plan.md` and `.work/handoff/spec.md` — only when the user explicitly revisits the plan, edits it, or continues this iteration; read both before rewriting them
 - **Allowed writes:**
-  - `.work/handoff/spec.md` (via `$SKILL/../swe-references/spec-template.md`)
-  - `.work/memory/plan.md` (via `$SKILL/../swe-references/memory-template.md`)
+  - `.work/handoff/spec.md` (via `$SKILL/references/spec-template.md`)
+  - `.work/memory/plan.md` (via `$SKILL/references/memory-template.md`)
   - `.gitignore`
   - temporary files per conventions
-  - permanent prose — explicitly approved under `$SKILL/../swe-references/permanent-prose.md`
+  - permanent prose — explicitly approved under `$SKILL/references/permanent-prose.md`
 - **Allowed `work.sh` commands:** `init` (once, at the start of a new iteration, before any `.work/` write, per conventions), `iteration-id`
 
 ## Key Decisions
@@ -55,15 +55,15 @@ A **Key Decision** is a still-open choice that execution would otherwise have to
    _Completion criterion:_ Every Key Decision is resolved and confirmed with the user. Every rejected alternative has a one-line reason, or no alternative was assessed.
 
 4. **Write the finalized spec, then plan memory.**
-   - Follow `$SKILL/../swe-references/spec-template.md` for the 6 sections, using the iteration id from Step 1. On a revisit, keep the existing id and rewrite `.work/handoff/spec.md` in place.
+   - Follow `$SKILL/references/spec-template.md` for the 6 sections, using the iteration id from Step 1. On a revisit, keep the existing id and rewrite `.work/handoff/spec.md` in place.
    - Design around **deep modules** (narrow public interfaces that hide implementation and are where behavioral tests run) and small, ordered **verifiable slices**. Each slice states the behavioral claim at the public seam and ends in a green check command.
-   - Write `.work/memory/plan.md` per `$SKILL/../swe-references/memory-template.md`. On a new iteration the file holds only this run. On an explicit revisit it also holds agreements and rejections carried forward.
+   - Write `.work/memory/plan.md` per `$SKILL/references/memory-template.md`. On a new iteration the file holds only this run. On an explicit revisit it also holds agreements and rejections carried forward.
 
    _Completion criterion:_ `.work/handoff/spec.md` has all 6 sections. Its iteration ID matches `work.sh iteration-id`. `.work/memory/plan.md` matches that id and contains only agreed items and rejected alternatives.
 
 5. **Propose permanent prose (only if warranted).**
    - Most tasks need none—if nothing qualifies, say so in one line and skip to hand-off.
-   - Follow `$SKILL/../swe-references/permanent-prose.md` strictly: show the exact full draft or exact lines to change, wait for explicit per-item approval, apply approved items now, and list resulting ADR paths under Relevant ADRs in spec §3. Later skills do not edit permanent prose.
+   - Follow `$SKILL/references/permanent-prose.md` strictly: show the exact full draft or exact lines to change, wait for explicit per-item approval, apply approved items now, and list resulting ADR paths under Relevant ADRs in spec §3. Later skills do not edit permanent prose.
    - If this run changed `.gitignore`, permanent prose, or ADRs, tell the user to commit those changes before `/skill:execute` (execute requires a clean tree outside `.work/`).
 
 6. **Hand off in a fresh context:** prompt the user to run `/new` followed by `/skill:execute`.
