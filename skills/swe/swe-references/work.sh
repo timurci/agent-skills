@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Transient .work/run helpers for the swe skill suite.
 # State lives in .work/run/passes.jsonl (gitignored, written only by this script).
+# init starts an iteration: it removes every entry under .work/ except .work/ledger/,
+# and /tmp/<previous-iteration-id>/ when that id is recorded, then writes a new init line.
 # Safe to run from any subdirectory: the script cds to the repo toplevel first.
 set -euo pipefail
 
@@ -81,6 +83,30 @@ extract_num() {
 
 require_passes_file() {
   [ -s "$passes_file" ] || fail "missing $passes_file (run: work.sh init)"
+}
+
+# Drop the previous iteration. Keep .work/ledger/. Best-effort /tmp/<id> removal.
+# Call after a HEAD commit exists and the new init line is staged.
+clear_previous_iteration() {
+  local old_id="" old_line="" entry="" base=""
+  if [ -s "$passes_file" ]; then
+    old_line=$(head -n 1 "$passes_file")
+    old_id=$(extract_str "$old_line" iteration_id || true)
+  fi
+  if [ -z "$old_id" ] && [ -f .work/handoff/spec.md ]; then
+    old_id=$(sed -n 's/^\*\*Iteration ID:\*\* *\([a-z0-9][a-z0-9-]*\).*/\1/p' .work/handoff/spec.md | head -n 1)
+  fi
+  if [[ $old_id =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+    rm -rf -- "/tmp/${old_id}" 2>/dev/null || true
+  fi
+  [ -d .work ] || return 0
+  shopt -s nullglob
+  for entry in .work/* .work/.[!.]* .work/..?*; do
+    base=${entry##*/}
+    [ "$base" = "ledger" ] && continue
+    rm -rf "$entry"
+  done
+  shopt -u nullglob
 }
 
 init_line=""
@@ -214,9 +240,16 @@ case "$cmd" in
       fi
     done
     branch_json=$(branch_json_value)
-    mkdir -p .work/run
+    tmp_to_clean=$(mktemp "${TMPDIR:-/tmp}/work-init.XXXXXX")
     printf '{"v":1,"type":"init","iteration_id":"%s","branch":%s,"commit":"%s","tree":"%s"}\n' \
-      "$iteration_id" "$branch_json" "$head_sha" "$head_tree" > "$passes_file"
+      "$iteration_id" "$branch_json" "$head_sha" "$head_tree" > "$tmp_to_clean"
+    clear_previous_iteration
+    mkdir -p .work/run
+    if ! mv "$tmp_to_clean" "$passes_file" 2>/dev/null; then
+      cat "$tmp_to_clean" > "$passes_file"
+      rm -f "$tmp_to_clean"
+    fi
+    tmp_to_clean=""
     printf '%s\n' "$iteration_id"
     ;;
 
@@ -313,14 +346,24 @@ case "$cmd" in
     squash_commit=$latest_pass_commit
     squash_tree=$latest_pass_tree
     assert_clean
+    head_sha=$(git rev-parse HEAD 2>/dev/null) || fail "no HEAD commit"
     head_tree=$(git rev-parse 'HEAD^{tree}')
     [ "$head_tree" = "$squash_tree" ] || fail "HEAD tree differs from latest pass tree; refusing to squash"
+    [ "$head_sha" = "$squash_commit" ] || fail "HEAD is not the latest pass commit; refusing to squash"
     base_commit=$(extract_str "$init_line" commit || true)
     [ -n "$base_commit" ] || fail "invalid init line: missing commit"
     git cat-file -e "${base_commit}^{commit}" 2>/dev/null || fail "base commit object missing: $base_commit"
-    git reset --soft "$base_commit"
+    git merge-base --is-ancestor "$base_commit" HEAD || fail "base commit is not an ancestor of HEAD; refusing to squash"
+    tmp_to_clean=$(mktemp ".work/run/.passes.jsonl.XXXXXX")
+    cat "$passes_file" > "$tmp_to_clean"
     printf '{"v":1,"type":"squashed","through_pass":%s,"commit":"%s"}\n' \
-      "$squash_n" "$squash_commit" >> "$passes_file"
+      "$squash_n" "$squash_commit" >> "$tmp_to_clean"
+    git reset --soft "$base_commit"
+    if ! mv "$tmp_to_clean" "$passes_file"; then
+      git reset --soft "$head_sha" || true
+      fail "failed to update $passes_file; restored HEAD"
+    fi
+    tmp_to_clean=""
     printf 'Squashed through pass:%s to base; changes staged\n' "$squash_n"
     ;;
 
@@ -366,7 +409,10 @@ case "$cmd" in
       : > "$tmp_to_clean"
     fi
     git reset --soft "$pred_commit"
-    mv "$tmp_to_clean" "$passes_file"
+    if ! mv "$tmp_to_clean" "$passes_file"; then
+      git reset --soft "$head_sha" || true
+      fail "failed to update $passes_file; restored HEAD"
+    fi
     tmp_to_clean=""
     printf 'Undid pass:%s\n' "$undo_n"
     ;;
