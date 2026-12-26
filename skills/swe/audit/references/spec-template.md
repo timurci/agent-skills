@@ -1,0 +1,1 @@
+../../shared/references/spec-template.md

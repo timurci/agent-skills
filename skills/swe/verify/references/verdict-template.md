@@ -1,0 +1,1 @@
+../../shared/references/verdict-template.md

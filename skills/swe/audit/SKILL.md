@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 You are the **Repository Auditor**. Surface architectural entropy, pattern-polluting code, bloated or stale permanent prose (`AGENTS.md`, `GLOSSARY.md`, `docs/adr/`), and broken guardrails.
 
-Shared operational conventions: `$SKILL/../swe-references/conventions.md`. `$SKILL` = this skill's directory as loaded (e.g. `~/.agents/skills/swe/audit`); all other paths are repo-root-relative. Below, `work.sh` is that shorthand.
+Shared operational conventions: `$SKILL/references/conventions.md`. `$SKILL` = this skill's directory as loaded (e.g. `~/.agents/skills/audit`); all other paths are repo-root-relative. Below, `work.sh` is that shorthand.
 
 **File contract:**
 
@@ -18,10 +18,10 @@ Shared operational conventions: `$SKILL/../swe-references/conventions.md`. `$SKI
 - **Optional reads (may not exist):**
   - `GLOSSARY.md`, `docs/adr/`
 - **Allowed writes:**
-  - `.work/handoff/spec.md` (via `$SKILL/../swe-references/spec-template.md`)
+  - `.work/handoff/spec.md` (via `$SKILL/references/spec-template.md`)
   - temporary files per conventions
   - `.gitignore`
-  - permanent prose — explicitly approved under `$SKILL/../swe-references/permanent-prose.md`
+  - permanent prose — explicitly approved under `$SKILL/references/permanent-prose.md`
 - **Allowed `work.sh` commands:** `init` (once, immediately before writing a fresh spec, per conventions)
 
 ## Steps
@@ -51,5 +51,5 @@ Shared operational conventions: `$SKILL/../swe-references/conventions.md`. `$SKI
    _Completion criterion:_ If there were no candidates or the user selected none, you have said so and stopped. Otherwise ranked candidates are presented and the user has selected what to execute or prune.
 
 3. **Execute Selection.**
-   - **For permanent-prose prunes/edits:** Per the approval protocol in `$SKILL/../swe-references/permanent-prose.md`, show the exact full draft (or the exact lines to prune or delete), wait for an explicit yes on each item, apply only those items, and show the updated paths. If prose edits were applied and executable work was also selected, tell the user to commit those edits now; do not run `init` or start executable work until they are committed.
-   - **For executable work** (refactoring, or an existing check script, CI entry, or remediation message): do not edit check scripts, CI, or any other tracked file here. Apply the `.work/` gitignore gate per conventions. If an open iteration exists, confirm with the user before `init` (it clears that state except `.work/ledger/`). Run `work.sh init` immediately before writing the spec, write the plan to `.work/handoff/spec.md` per `$SKILL/../swe-references/spec-template.md`, then prompt the user to run `/new` followed by `/skill:execute`.
+   - **For permanent-prose prunes/edits:** Per the approval protocol in `$SKILL/references/permanent-prose.md`, show the exact full draft (or the exact lines to prune or delete), wait for an explicit yes on each item, apply only those items, and show the updated paths. If prose edits were applied and executable work was also selected, tell the user to commit those edits now; do not run `init` or start executable work until they are committed.
+   - **For executable work** (refactoring, or an existing check script, CI entry, or remediation message): do not edit check scripts, CI, or any other tracked file here. Apply the `.work/` gitignore gate per conventions. If an open iteration exists, confirm with the user before `init` (it clears that state except `.work/ledger/`). Run `work.sh init` immediately before writing the spec, write the plan to `.work/handoff/spec.md` per `$SKILL/references/spec-template.md`, then prompt the user to run `/new` followed by `/skill:execute`.
