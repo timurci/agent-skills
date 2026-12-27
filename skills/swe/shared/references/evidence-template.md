@@ -2,7 +2,7 @@
 
 ## Terminal State
 `READY_FOR_VERIFY` | `NO_OP` | `PLAN_REQUIRED`
-- **Pass:** pass:<N> of the pass recorded in this run. If this run recorded only an interim tests-only pass and exits `PLAN_REQUIRED`, cite that pass. Omit on `NO_OP` and whenever this run recorded no pass.
+- **Pass:** pass:<N> of the pass recorded in this run, including a finalized `PLAN_REQUIRED` pass. Omit on `NO_OP` and whenever this run recorded no pass.
 
 ## Planning Findings (only when Terminal State is `PLAN_REQUIRED`)
 - **Findings / Conflict:** <exact findings requiring plan revision>

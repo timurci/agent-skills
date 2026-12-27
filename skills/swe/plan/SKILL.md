@@ -19,7 +19,6 @@ Shared operational conventions: `$SKILL/references/conventions.md`. `$SKILL` = t
 - **Allowed writes:**
   - `.work/handoff/spec.md` (via `$SKILL/references/spec-template.md`)
   - `.work/memory/plan.md` (via `$SKILL/references/memory-template.md`)
-  - `.work/handoff/evidence.md` and `.work/handoff/verdict.md` — retire consumed `PLAN_REQUIRED` evidence and stale active verdict on a sanctioned continuation revisit (see `$SKILL/references/revisit.md`)
   - `.gitignore`
   - temporary files per conventions
   - permanent prose — explicitly approved under `$SKILL/references/permanent-prose.md`
