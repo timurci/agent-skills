@@ -1,6 +1,8 @@
 # Independent Verification Verdict (60-Second Human Review)
 - **Verdict:** `APPROVED` | `CHANGES_REQUIRED`
 - **Reviewed:** pass:<N> (<short sha>)
+- **Approved Criteria Met:** <acceptance criteria this part of the change meets, even when other parts require changes; or "None".>
+- **Escalation Decision:** <when verification escalated a Key Decision: Conflict, Decision, Constraints / Spec Impact, Decided By; otherwise "None".>
 - **Blocking Issues:** <Proven/spec-grounded issues only — behavior breaks, failing full gate, spec/decision mismatches, a `GLOSSARY.md` violation that changes the meaning of a public interface, reward-hacked tests, broken module boundaries/ADRs, or missing required proof — with evidence, or "None".>
 - **Advisory (Non-Blocking):** <Taste, speculative edge cases, optional follow-ups, or "None". Never blocks approval.>
 - **Excuse Comments / Dead Code:** <Exact `file:line` locations in added/modified diff lines, or "None". These block `APPROVED` but are reported here, not under Blocking Issues.>

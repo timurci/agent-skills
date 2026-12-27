@@ -17,7 +17,6 @@ Shared operational conventions: `$SKILL/references/conventions.md`. `$SKILL` = t
   - repo check-command configuration
   - `.gitignore`
   - recent commits
-  - source files and current violations as needed
 - **Optional reads (may not exist):**
   - `.work/ledger/patterns.md` — per `$SKILL/references/patterns-template.md` (transient backlog, not permanent truth, per conventions)
   - `GLOSSARY.md`, `docs/adr/` — when prose is considered
@@ -27,11 +26,11 @@ Shared operational conventions: `$SKILL/references/conventions.md`. `$SKILL` = t
   - `.work/ledger/patterns.md` — housekeeping per Steps 1–3: remove entries resolved by an approved plan/prose change, filtered out as ungrounded/stiff/out-of-scope, or explicitly rejected; leave deferred/unselected entries in place. Guardrail/prose implementations still require explicit user approval (Steps 2–3).
   - `.gitignore`
   - permanent prose — explicitly approved under `$SKILL/references/permanent-prose.md`
-- **Allowed `work.sh` commands:** `init` (once, immediately before writing a fresh spec, per conventions), `iteration-id`
+- **Allowed `work.sh` commands:** `init` (once, immediately before writing a fresh spec, per conventions), `iteration-id`, `help`
 
 ## Robust-vs-Stiff Filter
 
-Drop any candidate that **makes the repo stiff** (calcifies incidental details, blocks valid refactoring, or over-promotes a one-off correction) rather than **robust** (protects a real invariant or boundary), per `PRINCIPLES.md` §4. Prefer the smallest guard that protects the invariant; permanent prose is a last resort satisfying `$SKILL/references/permanent-prose.md`.
+Drop any candidate that **makes the repo stiff** (calcifies incidental details, blocks valid refactoring, or over-promotes a one-off correction) rather than **robust** (protects a real invariant or boundary). Prefer the smallest guard that protects the invariant; permanent prose is a last resort satisfying `$SKILL/references/permanent-prose.md`.
 
 ## Steps
 
@@ -39,7 +38,7 @@ Drop any candidate that **makes the repo stiff** (calcifies incidental details, 
    - Apply the `.work/` gitignore gate per conventions before any `.work/` write.
    - Read the inputs in the file contract.
    - **Admission rule:** Keep a candidate only when it is a ledger entry re-observed at `HEAD`, a review finding or friction event the user message quotes (with `file:line`, command output, or a concrete friction description), or a missing single full-gate command (no single command runs `typecheck`, `lint`, `test`, per conventions). Do not search the repo for a review or friction log. Use recent commits only to re-ground line numbers and evidence. Remove ungrounded, taste-based, speculative, or out-of-scope entries from the ledger with a one-line reason.
-   - Re-ground admitted candidates at current `HEAD` from their invariant-level description + latest evidence; remove stale/no-longer-observable entries rather than trusting old line numbers. Merge overlapping entries into one using the `patterns-template.md` counting rule (keep the higher count, latest commit/evidence); if the current iteration was already observed, do not increment. If nothing remains, say so and stop. Do not invent candidates.
+   - Re-ground admitted candidates at current `HEAD` from their invariant-level description + latest evidence; remove stale/no-longer-observable entries rather than trusting old line numbers. Merge overlapping entries into one per `$SKILL/references/patterns-template.md`. If nothing remains, say so and stop. Do not invent candidates.
 
 2. **Present Ranked Proposals (Max 3–5) & Wait for Approval.**
    - Rank by leverage (missing single full-gate command, then recurring observed mistakes, then permanent prose as last resort).
@@ -52,8 +51,8 @@ Drop any candidate that **makes the repo stiff** (calcifies incidental details, 
    _Completion criterion:_ Each surviving candidate was presented, or Step 1 already stopped because none survived. The user has approved, rejected, or deferred each presented item. If none were approved, remove explicitly rejected entries, leave deferred ones, do not write a spec or edit prose, and stop.
 
 3. **Execute Approval: Spec Approved Checks or Apply Approved Prose.**
-   - Ledger outcomes follow the file contract: remove entries resolved by an approved plan/prose change and explicitly rejected entries; leave deferred/unselected entries.
-   - **Permanent prose (explicitly approved items only):** Apply directly per the `permanent-prose.md` approval protocol for items with an explicit per-item yes from Step 2, and show the updated paths. Tell the user to commit those changes before `/skill:execute` or any `init` (a clean tree is required). If check items were also approved, stop after the prose branch and ask the user to commit, then re-run `/skill:harden` for the checks.
+   - Ledger outcomes follow the file contract.
+   - **Permanent prose (explicitly approved items only):** Apply directly per the `permanent-prose.md` approval protocol for items with an explicit per-item yes from Step 2, and show the updated paths. Tell the user to commit those changes before `/skill:execute` (execute requires a clean tree outside `.work/`). If check items were also approved, stop after the prose branch and ask the user to commit, then re-run `/skill:harden` for the checks.
    - **Linters and structural checks (if any approved):**
      - If `.work/` holds an open iteration (spec, pass, or evidence), confirm with the user before `init`, which clears that state except `.work/ledger/` (per conventions).
      - Run `work.sh init` once immediately before writing a single spec covering all approved check items; do not run it per item.
@@ -62,8 +61,7 @@ Drop any candidate that **makes the repo stiff** (calcifies incidental details, 
        - §3 Public Seam and Boundary Parsing are `None` (a guard must not change a module API; that is out of scope); Relevant ADRs are `None` or referenced ADR paths.
        - §4 one ordered slice per approved check: _Red test / baseline seam test_ is the red linter/structural-script command rejecting the targeted mistake (or existing-violation baseline); _Implementation_ is wiring the linter rule/script into the check command; _Verification command_ is the guard command.
        - §5 Gate Command is the existing check command the linter/script is wired into, or the new single full-gate command if the approved item creates it; Runtime Proof is the guard command rejecting the target mistake and passing afterward.
-       - §6 only task-specific triggers beyond the generic `/skill:execute` invariants.
      - Remove ledger entries resolved by this spec (the spec takes ownership of their evidence; leave deferred/unselected entries).
      - Prompt the user to run `/new` followed by `/skill:execute`.
 
-   _Completion criterion:_ For approved check work, one `.work/handoff/spec.md` contains the complete approved plan and the user has been prompted to run `/new` then `/skill:execute`; for approved prose, each approved item was applied with updated paths shown and the user was told to commit; resolved/rejected/deferred ledger entries are handled.
+   _Completion criterion:_ For approved check work scheduled in this run (excluding work deferred to a re-run after prose edits), one `.work/handoff/spec.md` contains the complete approved plan and the user has been prompted to run `/new` then `/skill:execute`; for approved prose, each approved item was applied with updated paths shown and the user was told to commit; resolved and explicitly rejected ledger entries were removed, and deferred/unselected entries were retained. When checks were deferred after prose edits, completion is the stop-and-re-run instruction in Step 3.

@@ -37,7 +37,7 @@ Spec-writing guide — shared by `/skill:plan`, `/skill:audit`, and `/skill:hard
 
 ## 6. Stopping & Escalation Rules
 
-_Only per-task triggers beyond the generic invariants in `/skill:execute`; omit generic rules such as unreproducible-bug `NO_OP` or spec/ADR-contradiction `ESCALATE` — `execute` already applies those._
+_Only per-task triggers beyond the generic invariants in `/skill:execute`; omit generic rules such as unreproducible-bug `NO_OP` or spec/ADR-change `PLAN_REQUIRED` — `execute` already applies those._
 
 - Return `NO_OP` if: <task-specific trigger beyond the invariants, e.g. the requested behavior already exists.>
-- Return `ESCALATE` if: <task-specific trigger beyond the invariants, e.g. a destructive schema change is required.>
+- Return `PLAN_REQUIRED` if: <task-specific trigger beyond the invariants that requires plan revision.>

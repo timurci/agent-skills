@@ -1,1 +1,0 @@
-../../shared/references/decision-template.md

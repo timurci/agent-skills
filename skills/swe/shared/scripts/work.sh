@@ -24,7 +24,38 @@ cleanup_tmp() {
 trap cleanup_tmp EXIT
 
 usage() {
-  fail "usage: work.sh {init|iteration-id|record|get <base|pass:<N>|latest>|diff [--patch|--stat|--name-status|--name-only] <lhs..rhs>|squash|undo}"
+  fail "usage: work.sh {init|iteration-id|record|get <base|pass:<N>|latest>|diff [--patch|--stat|--name-status|--name-only] <lhs..rhs>|squash|undo|help}"
+}
+
+show_help() {
+  cat <<'EOF'
+work.sh — transient .work/run helpers for the swe skill suite (run from anywhere inside the repo).
+
+usage: work.sh <command> [args]
+
+Commands:
+  help
+      Print this help and exit 0.
+  init
+      Start an iteration. Requires a HEAD commit. Removes every .work/* entry except .work/ledger/ and /tmp/<previous-iteration-id>/ when recorded, writes the init line to .work/run/passes.jsonl, and prints the new iteration id.
+  iteration-id
+      Requires an init line in .work/run/passes.jsonl. Prints the current iteration id.
+  record
+      Requires an init line, the last log line not squashed, a clean worktree, and HEAD different from the predecessor with the predecessor as an ancestor. Appends a pass record for HEAD and prints "Recorded last commit as pass:<N>".
+  get <base|pass:<N>|latest>
+      Resolves the label to a commit SHA and prints it. Fails on unknown labels, missing commits, or no recorded passes.
+  diff [--patch|--stat|--name-status|--name-only] <lhs..rhs>
+      Resolves labels in a diff range (.. or ...) and runs git diff (default --patch). Prints the diff to stdout.
+  undo
+      Requires the last log line to be a pass and HEAD to equal that pass commit. Soft-resets HEAD to the predecessor, removes that pass line, and prints "Undid pass:<N>".
+  squash
+      Requires an unsquashed pass history, a clean worktree, and HEAD equal to the latest pass commit/tree. Soft-resets HEAD to the base commit, records the squash marker, stages the changes, and prints "Squashed through pass:<N> to base; changes staged".
+
+Side effects:
+  - Writes .work/run/passes.jsonl; temporary files stay under .work/run/ or TMPDIR.
+  - init clears .work/ except .work/ledger/; squash and undo rewrite HEAD via git reset --soft.
+Exit status: 0 on success; 1 for usage/contract failures; underlying git errors propagate non-zero. Messages go to stderr on failure.
+EOF
 }
 
 json_escape() {
@@ -212,6 +243,11 @@ cmd=${1:-}
 shift
 
 case "$cmd" in
+  help)
+    [ $# -eq 0 ] || fail "usage: work.sh help"
+    show_help
+    ;;
+
   init)
     [ $# -eq 0 ] || fail "usage: work.sh init"
     if ! head_sha=$(git rev-parse HEAD 2>/dev/null); then
@@ -360,7 +396,9 @@ case "$cmd" in
       "$squash_n" "$squash_commit" >> "$tmp_to_clean"
     git reset --soft "$base_commit"
     if ! mv "$tmp_to_clean" "$passes_file"; then
-      git reset --soft "$head_sha" || true
+      if ! git reset --soft "$head_sha"; then
+        fail "failed to update $passes_file; rollback reset to $head_sha failed — HEAD was not restored; manual recovery required"
+      fi
       fail "failed to update $passes_file; restored HEAD"
     fi
     tmp_to_clean=""
@@ -410,7 +448,9 @@ case "$cmd" in
     fi
     git reset --soft "$pred_commit"
     if ! mv "$tmp_to_clean" "$passes_file"; then
-      git reset --soft "$head_sha" || true
+      if ! git reset --soft "$head_sha"; then
+        fail "failed to update $passes_file; rollback reset to $head_sha failed — HEAD was not restored; manual recovery required"
+      fi
       fail "failed to update $passes_file; restored HEAD"
     fi
     tmp_to_clean=""
