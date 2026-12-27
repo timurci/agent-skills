@@ -3,10 +3,12 @@
 <!--
 Spec-writing guide — shared by `/skill:plan`, `/skill:audit`, and `/skill:harden`; delete this block in the filled spec:
 1. Set `Iteration ID` per conventions: `work.sh init` stdout for a new plan iteration or a fresh audit/harden spec, or `work.sh iteration-id` on a plan revisit with an existing id.
-2. Write the filled spec to `.work/handoff/spec.md`. This file is the finalized plan. Do not mark what was explicitly agreed or log rejected alternatives here; `/skill:plan` records those in `.work/memory/plan.md`.
+2. On a sanctioned revisit of a `PLAN_REQUIRED` iteration or a verify-driven spec/design revision, set `Plan Revision` so `/skill:execute` recognizes the revised spec as the continuation; otherwise omit the line.
+3. Write the filled spec to `.work/handoff/spec.md`. This file is the finalized plan. Do not mark what was explicitly agreed or log rejected alternatives here; `/skill:plan` records those in `.work/memory/plan.md`.
 -->
 
 **Iteration ID:** <`work.sh init` stdout for a new plan iteration or a fresh audit/harden spec; `work.sh iteration-id` on a plan revisit. Used for `/tmp/<id>/`.>
+**Plan Revision:** <only on a sanctioned revisit of `PLAN_REQUIRED` (`supersedes PLAN_REQUIRED pass:<N>` or `supersedes PLAN_REQUIRED no pass`) or a verify-driven spec/design revision (`supersedes verdict pass:<N>` using the verdict's `Reviewed:` pass); otherwise omit this line.>
 
 ## 1. Intent & Outcome
 
