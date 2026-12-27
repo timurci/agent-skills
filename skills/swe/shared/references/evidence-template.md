@@ -1,11 +1,12 @@
 # Execution Evidence Bundle
 
 ## Terminal State
-`READY_FOR_VERIFY` | `NO_OP` | `ESCALATE`
-- **Pass:** pass:<N> of the pass recorded in this run. If this run recorded only an interim tests-only pass and exits `ESCALATE`, cite that pass. Omit on `NO_OP` and whenever this run recorded no pass.
+`READY_FOR_VERIFY` | `NO_OP` | `PLAN_REQUIRED`
+- **Pass:** pass:<N> of the pass recorded in this run. If this run recorded only an interim tests-only pass and exits `PLAN_REQUIRED`, cite that pass. Omit on `NO_OP` and whenever this run recorded no pass.
 
-## Escalation (only when Terminal State is `ESCALATE`)
-- **Conflict:** <exact conflict requiring a human decision>
+## Planning Findings (only when Terminal State is `PLAN_REQUIRED`)
+- **Findings / Conflict:** <exact findings requiring plan revision>
+- **Work So Far:** <what was attempted or changed, or "None"; details in §§1–2>
 - **Options:** <concrete options>
 - **Recommendation:** <recommended option and why>
 
@@ -22,7 +23,7 @@ Command: `<exact command>`
 - **Result:** <one-line failure signature — assertion/error and non-zero exit; or baseline/non-failing result>
 
 ### After (Passing Check Suite & Runtime Execution)
-On `NO_OP`, or on an `ESCALATE` that stops before the gate and runtime proof: `N/A`. Do not invent a pass signature.
+On `NO_OP`, or on a `PLAN_REQUIRED` that stops before the gate and runtime proof: `N/A`. Do not invent a pass signature.
 When the gate or runtime proof ran, including a failed proof: record the commands and the one-line result below. Do not invent a passing signature.
 Gate Command: `<exact check command>` → `<PASS or FAIL summary>`
 Runtime Command: `<exact CLI / API / UI command>`
@@ -30,4 +31,4 @@ Proof Artifacts: `<paths to task-specific scripts retained for verify; mark any 
 - **Result:** <one-line pass or fail signature, or trace summary>
 
 ## 4. Residual Uncertainty & Assumptions
-<Edge cases not covered by runtime verification, external assumptions, or areas to scrutinize. For verify and the human reviewer only — do not copy verdict items, escalation text, or dead-end notes here.>
+<Edge cases not covered by runtime verification, external assumptions, or areas to scrutinize. For verify, plan, and the human reviewer only — do not copy verdict items or dead-end notes here.>
