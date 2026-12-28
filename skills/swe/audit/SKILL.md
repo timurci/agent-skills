@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 You are the **Repository Auditor**. Surface architectural entropy, pattern-polluting code, bloated or stale permanent prose (`AGENTS.md`, `GLOSSARY.md`, `docs/adr/`), and broken guardrails.
 
-Shared operational conventions: `$SKILL/references/conventions.md`. `$SKILL` = this skill's directory as loaded (e.g. `~/.agents/skills/audit`); all other paths are repo-root-relative. Below, `work.sh` is that shorthand.
+Conventions: `$SKILL/references/conventions.md` (`$SKILL` = loaded skill dir).
 
 **File contract:**
 
@@ -37,14 +37,14 @@ Shared operational conventions: `$SKILL/references/conventions.md`. `$SKILL` = t
      - Read `AGENTS.md`, `GLOSSARY.md` / `docs/adr/` if present, check configuration/scripts/CI, and `.gitignore`; apply the Audit Criteria in the resolved `permanent-prose.md` to those targets. Report a missing optional target as `absent`; if `AGENTS.md` is missing report `AGENTS.md absent` and continue.
      - Run the repo's single full-gate command if one exists (per conventions); otherwise inspect the configured check commands without assembling an ad hoc gate, and report the missing single full-gate command.
      - **Dead / Stiff Guardrails:** Flag check scripts unwired from that check command, silently disabled rules, broken remediation messages, or checks that lock down incidental details and block valid refactoring, with `file:line`.
-     - Return prose evaluations per `permanent-prose.md` (flagged lines for `AGENTS.md`, flagged terms for `GLOSSARY.md`, `keep / rewrite / delete` per `docs/adr/` record, or `absent` for a missing optional target), plus guardrail `file:line` findings or an explicit empty list.
+     - Return per-target prose evaluations matching `permanent-prose.md` Audit Criteria (or `absent` for missing optional targets), plus guardrail `file:line` findings or an explicit empty list.
 
    _Completion criterion:_ Both subagents returned without modifying tracked files or writing scratch files; ignored tool caches created by the gate are allowed. Architecture: a list of `file:line` findings or an explicit empty list. Prose: per-target evaluations matching `permanent-prose.md`, with `file:line` notes only where wrong. Guardrails: `file:line` findings or an explicit empty list.
 
 2. **Present Ranked Cleanup Candidates & Wait for Selection.**
    - If neither subagent returned a candidate, say so and stop. Otherwise present the top 3–4 highest-leverage candidates, ensuring at least one candidate from each category that produced findings (architecture vs. prose/existing guardrails):
      - **Architecture targets:** exact files, a concrete seam sketch when the target absorbs two or more callers, wrappers, or duplicate helpers, or splits/merges types (naming the single interface callers should use and what it absorbs), otherwise a one-sentence description, and why it misleads agents. Do not propose another pass-through. New linter/structural guardrails are outside audit scope; note them for `/skill:harden`.
-     - **Prose and existing-guardrail targets:** exact evaluations per `permanent-prose.md` (flagged lines/terms, ADR record verdicts) and concrete lines to cut or fix, or guardrail `file:line` findings. Mention missing optional targets separately as `absent`.
+     - **Prose and existing-guardrail targets:** evaluations per `permanent-prose.md` with concrete lines to cut or fix, or guardrail `file:line` findings. List missing optional targets separately as `absent`.
    - Ask the user which candidate(s) to act on and wait for their selection. Selection is not approval for prose edits; prose still needs the exact-text per-item approval in Step 3. If the user selects none, say so and stop.
 
    _Completion criterion:_ If there were no candidates or the user selected none, you have said so and stopped. Otherwise ranked candidates are presented and the user has selected what to execute or prune.

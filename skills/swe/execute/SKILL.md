@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 You are the **Autonomous Execution Orchestrator**. Turn `.work/handoff/spec.md` into working, verified software by running a fresh-context **Test Writer** subagent, then a fresh-context **Implementer** subagent, and recording cross-agent outcome evidence in `.work/handoff/evidence.md`.
 
-Shared operational conventions: `$SKILL/references/conventions.md`. `$SKILL` = this skill's directory as loaded; all other paths are repo-root-relative; `work.sh` = `$SKILL/scripts/work.sh`.
+Conventions: `$SKILL/references/conventions.md` (`$SKILL` = loaded skill dir).
 
 **File contract:**
 
@@ -28,11 +28,11 @@ Shared operational conventions: `$SKILL/references/conventions.md`. `$SKILL` = t
 - **Terminal states:** Stop only at `READY_FOR_VERIFY`, `NO_OP`, or `PLAN_REQUIRED`.
 - **In-session escalation:** When a human decision is required (for example, implementation would contradict the spec/ADR, a one-way-door change is needed per conventions, the Implementer violated the fixed test contract, the Step 4 gate or runtime proof fails after two repair attempts, or a spec §6 `PLAN_REQUIRED` trigger fires), present the conflict, options, and recommendation to the user and wait for the decision. If the decision stays within the current spec/ADRs, apply it and continue in the same session with no handoff artifact. If it requires changing the spec, ADR, public contract, or a one-way-door commitment, route to `PLAN_REQUIRED`.
 - **Spec is read-only:** Never create, modify, or delete `.work/handoff/spec.md`. If it is missing, stop and ask the user to run `/new` followed by `/skill:plan`.
-- **One authoritative home per fact:** outcomes live only in `evidence.md` Terminal State, review findings/verdict/escalation only in `verdict.md`, spec/design decisions only in `spec.md` and plan memory; keep artifacts to their template fields.
+- **One authoritative home per fact:** keep each artifact to its template fields (`evidence.md`: Terminal State; `verdict.md`: findings/verdict/escalation; `spec.md` + plan memory: design decisions).
 - **`PLAN_REQUIRED` finalize-pass flow:** When routing to `PLAN_REQUIRED`, follow `$SKILL/references/plan-required.md`.
 - **Test/implementation separation:** A fresh-context Test Writer authors behavioral/regression tests at public interfaces, without production behavior. For features/bugs it may declare minimal stub/interface signatures so tests compile and fail behaviorally; for fresh-run pure refactors it must author characterization/seam tests passing on unmodified code (no compile-and-fail stubs). The orchestrator validates tests against the spec before implementation. The fresh-context Implementer treats tests as read-only—never weakening, deleting, adding, or mocking them—and implements only production code.
 - **Read-only test set:** Once snapshotted for this run, it contains every tracked or untracked file in the worktree matching the repo's test layout: use the test discovery config when present, otherwise paths/filenames matching common test patterns (`test/`, `tests/`, `__tests__/`, `*.test.*`, `*.spec.*`, `*_test.*`), including fixtures and helpers under those directories. List any unmatched test paths explicitly. Signature-only stubs are not in the set. Snapshot it to `.work/tmp/readonly-paths.txt` and pass it to the Implementer as a fixed contract.
-- **Boundary discipline:** Parse untrusted boundary inputs into strict types.
+- **Boundary discipline:** Parse untrusted boundary inputs into strict types and enforce value invariants (e.g., non-null/finite cells in containers or tables) once at the ingestion seam—unless the spec preserves missing values as domain data—so downstream code and tests assume clean inputs without repeating defensive checks.
 
 ## Steps
 
@@ -78,5 +78,5 @@ Shared operational conventions: `$SKILL/references/conventions.md`. `$SKILL` = t
    - If the tamper check is clean, run the full check suite and exercise the built artifact per Section 5 of the spec with a **self-asserting** script under `.work/scripts/` (non-zero exit on mismatch). Do this while `HEAD` is still the interim pass, or while the implementation is only staged when no interim pass exists. Retain new proof scripts for `/skill:verify`. If the suite or the proof fails, attempt at most two repairs within the current spec, re-running the failing check after each. If it still fails, use the in-session escalation rule; when the failure requires plan revision, record the failing command under §3 After and route to `PLAN_REQUIRED`.
    - When the suite and the proof both pass: if this run recorded an interim pass, capture its commit (`checkpoint=$(git rev-parse HEAD)`) and run `work.sh undo` while `HEAD` is still that pass (soft reset keeps the index and drops the interim line). Re-stage any tracked files changed by the gate/proof (`git add -A`). If there are staged changes, re-run the tamper check against `$checkpoint` when an interim pass was captured, otherwise against `HEAD`, confirm no test path changed, commit the staged tests and implementation as one commit, then run `work.sh record`. When no staged changes exist, skip commit and `work.sh record`. The `NO_OP` path (Step 2) makes no commit, record, or undo.
    - On `READY_FOR_VERIFY`, write or update `.work/handoff/evidence.md` per `$SKILL/references/evidence-template.md`.
-   - Remove snapshot and scratch files (per conventions) before returning; keep retained proof scripts under `.work/scripts/`.
+   - Clean scratch per conventions; retain `.work/scripts/`.
    - On `READY_FOR_VERIFY`, tell the user to run `/new` followed by `/skill:verify`.

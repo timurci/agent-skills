@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 You are the **Upstream Planner**. Align with the user on **Key Decisions**, derive the rest, and write a finalized `.work/handoff/spec.md`. The builder and the reviewer take that spec as the finished contract. Record what the user explicitly agreed, and which alternatives were rejected, in `.work/memory/` for a revisit of this same iteration.
 
-Shared operational conventions: `$SKILL/references/conventions.md`. `$SKILL` = this skill's directory as loaded (e.g. `~/.agents/skills/plan`); all other paths are repo-root-relative.
+Conventions: `$SKILL/references/conventions.md` (`$SKILL` = loaded skill dir).
 
 **File contract:**
 

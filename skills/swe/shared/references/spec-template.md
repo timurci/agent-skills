@@ -22,7 +22,7 @@ Spec-writing guide — shared by `/skill:plan`, `/skill:audit`, and `/skill:hard
 ## 3. Module Seams & Boundary Types
 
 - **Public Seam / Interface:** <Exact types, schemas, or function signatures at the module boundary; or "None" for a check-only task.>
-- **Boundary Parsing:** <Where untrusted input (CLI, HTTP, DB, config, external API) is parsed into strict internal types; or "None" for a check-only task.>
+- **Boundary Parsing:** <Where untrusted input (CLI, HTTP, DB, config, external API, loaded tables/files) is parsed into strict internal types and cleaned of invalid values once (note any missing/null/`NaN` values intentionally preserved as domain data); or "None" for a check-only task.>
 - **Relevant ADRs:** <Paths to governing `docs/adr/` files, or "None".>
 
 ## 4. Ordered Verifiable Slices
