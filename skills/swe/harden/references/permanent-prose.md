@@ -1,1 +1,1 @@
-../../shared/references/permanent-prose.md
+../../shared/policy/permanent-prose.md

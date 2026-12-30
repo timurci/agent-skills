@@ -1,1 +1,1 @@
-../../shared/references/patterns-template.md
+../../shared/contracts/patterns-template.md

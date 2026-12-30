@@ -1,0 +1,18 @@
+# Shared Definitions (Skill-Agnostic Policy)
+
+Static definitions shared across the `swe` suite. Safe to pass directly to any subagent: this file intentionally names no skills, branches, or script lifecycle recipes.
+
+- **Transient `.work/` vs. permanent truth:** `.work/` holds gitignored run state bridging phases within an iteration (plus the persistent `.work/ledger/` backlog). None of `.work/`—including `.work/ledger/patterns.md`—is permanent repository truth.
+- **Temporary / scratch paths:**
+  - Before an iteration exists: write no scratch files; keep findings in the reply.
+  - Inside an iteration: put scratch under `.work/tmp/` or `/tmp/<iteration-id>/`, using the current iteration ID, and remove it before returning.
+  - Retained run files (`.work/scripts/` proof scripts, `.work/run/` state, `.work/memory/` plan memory, `.work/handoff/` handoffs, `.work/ledger/` backlog) are not scratch.
+- **Check command & full gate:** Locate the repo's check configuration (`package.json`, `Makefile`, `Cargo.toml`, `pyproject.toml`, CI). The **full gate** covers `typecheck`, `lint`, and `test`—assembled ad hoc if no single unified command exists. A repository lacking a single full-gate command is a prevention candidate.
+- **Test layout (read-only test set scope):** Every tracked or untracked file in the worktree matching the repo's test discovery configuration when present; otherwise paths/filenames matching common test patterns (`test/`, `tests/`, `__tests__/`, `*.test.*`, `*.spec.*`, `*_test.*`), including fixtures and helpers under those directories. Unmatched test files are included when listed explicitly. Signature-only stubs are excluded.
+- **Boundary discipline:** Parse untrusted boundary inputs (CLI, HTTP, DB, config, external API, loaded tables/files) into strict internal types and enforce value invariants (e.g., non-null/finite cells in containers or tables) once at the ingestion seam—unless the contract intentionally preserves missing/`null`/`NaN` values as domain data—so downstream code and tests assume clean inputs without repeating defensive checks.
+- **Key Decision:** A still-open choice that implementation would otherwise have to make. Escalate to the user when two responsible readings would deliver different iterations and the outline/spec does not pick one, when undoing the choice later is a new design, or when it defines or changes a module boundary or public interface. Weight ambiguity, irreversibility, and blast radius (adjusted for scope, risk, and implementer capability). A **reversible mechanic** that preserves confirmed boundaries/interfaces is decided without asking.
+- **One-way door vs. two-way door:** A **one-way door** is hard to reverse after merge (data migration, public API or file-format/schema removal or incompatible change, released contract, or a repo-wide architectural boundary lock-in). A **two-way door** is revertible by a normal commit. When unsure, classify as `One-Way Door`.
+- **Excuse comments & dead code:**
+  - *Excuse comment:* a comment or suppression justifying leaving a defect or dead branch (`// hack`, `// temporary`, `TODO`/`FIXME`, `@ts-ignore` or another lint suppression, a new `any` that skips boundary parsing, or commented-out legacy code). A `sleep`/timeout used to hide a race counts. Ordinary doc comments and a debounce/timeout that *is* the behavior do not.
+  - *Dead code:* unreachable or superseded code added or left behind in the change.
+- **Fresh-context boundary:** Every phase transition crosses `/new` (fresh context) using `.work/` handoff artifacts so stale reasoning and confirmation bias do not carry over.
