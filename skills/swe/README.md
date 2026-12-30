@@ -12,7 +12,12 @@ skills/swe/
   PRINCIPLES.md          # Philosophy and design rationale (humans/maintainers)
   WRITING.md             # Authoring rules, 5-layer model, anti-pattern catalog
   ONBOARDING.md          # Navigation map: .work/ ownership, skill table, graph
-  setup-symlinks.sh      # Idempotent symlink setup + --check link validator
+  setup-symlinks.sh      # Interactive installer: links five skills into ~/.agents/skills
+  test/
+    run.sh               # Maintenance check runner
+    check-symlinks.sh    # Internal symlink manifest & dangling/missing/unexpected checks
+    check-links.sh       # $SKILL/... references, no ../shared/, prompt isolation
+    check-syntax.sh      # bash -n on shell scripts under skills/swe
   shared/
     policy/              # Layer 1: static, skill-agnostic definitions & prose policy
     contracts/           # Layer 2: pure artifact schemas (no workflow algorithms)
