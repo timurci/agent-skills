@@ -14,10 +14,9 @@ skills/swe/
   ONBOARDING.md          # Navigation map: .work/ ownership, skill table, graph
   setup-symlinks.sh      # Interactive installer: links five skills into ~/.agents/skills
   test/
-    run.sh               # Maintenance check runner
-    check-symlinks.sh    # Internal symlink manifest & dangling/missing/unexpected checks
-    check-links.sh       # $SKILL/... references, no ../shared/, prompt isolation
-    check-syntax.sh      # bash -n on shell scripts under skills/swe
+    run.sh               # Test runner (discovers check-*.sh under subfolders)
+    structure/           # Skill wiring: symlink manifest, $SKILL/ refs, prompt isolation
+    scripts/             # Shell scripts: bash -n syntax, work.sh status behavior
   shared/
     policy/              # Layer 1: static, skill-agnostic definitions & prose policy
     contracts/           # Layer 2: pure artifact schemas (no workflow algorithms)

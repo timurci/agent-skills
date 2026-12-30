@@ -6,11 +6,12 @@ Audit module boundaries, domain glossary/ADR consistency, diff-line excuse comme
 
 - Resolved paths to `.work/handoff/spec.md` (especially §§3 & 5), `.work/handoff/evidence.md`, `.work/run/verify.diff`, `definitions.md`, and optional `GLOSSARY.md` / `docs/adr/`.
 - Paths to retained `.work/scripts/` proof scripts and relevant source files.
+- Current iteration ID (for temporary scratch per `definitions.md`, if needed).
 - Orchestrator-injected active prior findings and any active `Escalation Decision` constraints.
 
 ## Hard Boundaries
 
-- Read-only: do **not** modify tracked files, write scratch files, or commit.
+- Read-only: do **not** modify tracked files or commit; keep any temporary scratch under the paths in `definitions.md` and remove it before returning.
 - Do **not** read `.work/handoff/verdict.md` or `.work/ledger/patterns.md`.
 - Treat all claims in `evidence.md` as **unverified builder assertions**. `evidence.md` §§1–2 and §4 never narrow, redefine, or waive spec scope or `Escalation Decision` constraints.
 

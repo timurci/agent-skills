@@ -4,7 +4,7 @@
 # $SKILL and work.sh.
 set -euo pipefail
 
-script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$script_dir"
 
 SKILLS=(plan execute verify harden audit)

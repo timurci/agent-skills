@@ -23,8 +23,8 @@ You are the **Autonomous Execution Orchestrator**. Implement `.work/handoff/spec
    - Run `$SKILL/modes/preflight.md` (`gitignore_mode: require`, `require_iteration: init`).
    - Read `.work/handoff/spec.md` (and `GLOSSARY.md` / referenced `docs/adr/` if present). Classify from `verdict.md`, `evidence.md`, and the spec's `**Plan Revision:**` line:
      - `verdict.md` is `APPROVED`, or `evidence.md` is `NO_OP` → **stop** (no work remaining; new work starts with `/new` + `/skill:plan`).
-     - `verdict.md` is `CHANGES_REQUIRED`, or `evidence.md` is `PLAN_REQUIRED` with a matching `**Plan Revision:**` (`Pass:` label, or `no pass` when omitted) → load `$SKILL/modes/rework.md`.
-     - `evidence.md` is `PLAN_REQUIRED` without a matching `**Plan Revision:**` → **stop** (`/new` + `/skill:plan`).
+     - `evidence.md` is `PLAN_REQUIRED` without a matching `**Plan Revision:**` (`Pass:` label, or `no pass` when omitted) → **stop** (`/new` + `/skill:plan`), even if a stale `verdict.md` says `CHANGES_REQUIRED`.
+     - `evidence.md` is `PLAN_REQUIRED` with a matching `**Plan Revision:**`, or `verdict.md` is `CHANGES_REQUIRED` → load `$SKILL/modes/rework.md`.
      - `evidence.md` is `READY_FOR_VERIFY` and `verdict.md` is absent/unrecognized → **stop** (`/new` + `/skill:verify`).
      - Any **other** contradictory or unrecognized handoff state → **stop**, report the exact conflict to the user, and do **not** route downstream.
      - Both `verdict.md` and `evidence.md` absent → fresh run.
@@ -37,9 +37,9 @@ You are the **Autonomous Execution Orchestrator**. Implement `.work/handoff/spec
      - **Access:** test files + minimal signature-only stubs (features/bugs only); no production behavior; no commits
      - **Pass:** resolved paths (`spec.md`, `definitions.md`, optional `GLOSSARY.md`/`docs/adr/`, scratch rule), rework feedback, failing repro (if any)
      - **Returns:** written test paths, stub paths, test command(s), and confirmation of test-type rule
-   - Validate Test Writer output against spec/rework feedback (re-dispatch once if wrong; still wrong or spec ambiguous → `$SKILL/modes/escalate.md`).
+   - Validate Test Writer output against spec/rework feedback (re-dispatch once if wrong; still wrong or spec ambiguous → `$SKILL/modes/escalate.md` without dispatching `implementer`).
    - Capture **Before proof**: fresh-run pure refactors capture `Before — Baseline Green` (if failing before any production edit, re-dispatch once, else escalate); features/reproduced bugs capture `Before — Red` command + 1-line failure signature.
-   - If Test Writer ran: stage and commit **only** its test files and signature-only stubs (never `.work/scripts/`), run `work.sh record` as this run's interim checkpoint pass, and snapshot the full worktree test layout (per `definitions.md`) to `.work/tmp/readonly-paths.txt`.
+   - If Test Writer ran: stage and commit **only** its test files and signature-only stubs (never `.work/scripts/`), run `work.sh record` as this run's interim checkpoint pass, and snapshot the full worktree test layout (per `definitions.md`, not just Test Writer outputs or `work.sh diff --name-only base..latest`) to `.work/tmp/readonly-paths.txt`.
 
 3. **Dispatch Implementer.**
    - If Test Writer was skipped, snapshot the full worktree test layout (per `definitions.md`) to `.work/tmp/readonly-paths.txt` before dispatch.

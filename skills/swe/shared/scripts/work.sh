@@ -278,6 +278,49 @@ case "$cmd" in
       exit 0
     fi
 
+    bad_line="no"
+    seen_pass="no"
+    seen_squashed="no"
+    line_no=0
+    while IFS= read -r line || [ -n "$line" ]; do
+      line_no=$((line_no + 1))
+      [ "$line_no" -eq 1 ] && continue
+      if [ "$seen_squashed" = "yes" ]; then
+        bad_line="yes"
+        break
+      fi
+      rec_type=$(extract_str "$line" type || true)
+      case "$rec_type" in
+        pass)
+          rec_n=$(extract_num "$line" n || true)
+          rec_commit=$(extract_str "$line" commit || true)
+          rec_tree=$(extract_str "$line" tree || true)
+          if [ -z "$rec_n" ] || [ -z "$rec_commit" ] || [ -z "$rec_tree" ]; then
+            bad_line="yes"
+            break
+          fi
+          seen_pass="yes"
+          ;;
+        squashed)
+          rec_sq_n=$(extract_num "$line" through_pass || true)
+          rec_commit=$(extract_str "$line" commit || true)
+          if [ "$seen_pass" = "no" ] || [ -z "$rec_sq_n" ] || [ -z "$rec_commit" ]; then
+            bad_line="yes"
+            break
+          fi
+          seen_squashed="yes"
+          ;;
+        *)
+          bad_line="yes"
+          break
+          ;;
+      esac
+    done < "$passes_file"
+    if [ "$bad_line" = "yes" ]; then
+      printf 'state=invalid\nwork_gitignored=%s\nclean=%s\nhead=%s\n' "$work_gitignored" "$clean" "$head_sha"
+      exit 0
+    fi
+
     last_line=$(tail -n 1 "$passes_file")
     last_type=$(extract_str "$last_line" type || true)
     base_ancestor="no"

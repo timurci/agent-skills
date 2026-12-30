@@ -15,8 +15,9 @@
      - `gitignore_mode: require` → **stop** and ask the user to add `.work/` to `.gitignore`.
 2. Check `require_iteration`:
    - `none`: proceed (if starting a fresh iteration later, use **Starting a New Iteration** below).
-   - `init` or `pass`: require `state` in `{init, pass}` (for `pass`, specifically `state=pass` and `latest_pass!=none`), `base_ancestor=yes`, and (for `pass`) `head_is_latest_pass=yes`. On missing/invalid/squashed/mismatched state, **stop and ask the user**—never infer scope from `HEAD`.
-   - Require `clean=yes`. If `clean=no`, inspect `git status --porcelain --untracked-files=normal` and **stop**: ask the user to commit, stash, or discard changes. If any dirty path matches the test layout in `definitions.md`, require discarding/restoring it—committing it is not an accepted remedy.
+   - `init` or `pass`:
+     - Require `state` in `{init, pass}` (for `pass`, specifically `state=pass` and `latest_pass!=none`), `base_ancestor=yes`, and (for `pass`) `head_is_latest_pass=yes`. On missing/invalid/squashed/mismatched state, **stop and ask the user**—never infer scope from `HEAD`.
+     - Require `clean=yes`. If `clean=no`, inspect `git status --porcelain --untracked-files=normal` and **stop**: ask the user to commit, stash, or discard changes. If any dirty path matches the test layout in `definitions.md`, require discarding/restoring it—committing it is not an accepted remedy.
 
 ## Starting a New Iteration (`work.sh init`)
 
