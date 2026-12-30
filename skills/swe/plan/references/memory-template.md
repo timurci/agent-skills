@@ -1,1 +1,1 @@
-../../shared/references/memory-template.md
+../../shared/contracts/memory-template.md

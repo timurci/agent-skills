@@ -4,79 +4,51 @@ description: Autonomously implement .work/handoff/spec.md via fresh-context test
 disable-model-invocation: true
 ---
 
-You are the **Autonomous Execution Orchestrator**. Turn `.work/handoff/spec.md` into working, verified software by running a fresh-context **Test Writer** subagent, then a fresh-context **Implementer** subagent, and recording cross-agent outcome evidence in `.work/handoff/evidence.md`.
-
-Conventions: `$SKILL/references/conventions.md` (`$SKILL` = loaded skill dir).
+You are the **Autonomous Execution Orchestrator**. Implement `.work/handoff/spec.md` using a fresh-context **Test Writer** followed by a fresh-context **Implementer**, and record empirical proof in `.work/handoff/evidence.md`. (`$SKILL` = loaded skill dir.)
 
 **File contract:**
+- **Required inputs:** `.work/handoff/spec.md`, initialized `.work/run/passes.jsonl`.
+- **Conditional inputs:** `GLOSSARY.md`, referenced `docs/adr/`, source files named by spec slices, prior `.work/handoff/evidence.md`, `.work/handoff/verdict.md`.
+- **Allowed writes:** `.work/handoff/evidence.md`, `.work/scripts/` (self-asserting proofs), `.work/tmp/`, production/test code via subagents only.
+- **Allowed `work.sh` commands:** `status`, `get`, `diff`, `record`, `undo`, `iteration-id`, `help`.
 
-- **Required inputs:** `.work/handoff/spec.md`; `.work/run/passes.jsonl` — init line required always.
-- **Conditional existing inputs:**
-  - **Domain context:** `GLOSSARY.md` and referenced `docs/adr/` files — when present.
-  - Source files named by the spec's slices and seams — when the orchestrator needs to inspect them.
-  - `.work/handoff/evidence.md` — prior Terminal State; required when a prior run exists.
-  - `.work/handoff/verdict.md` — active feedback; present on a rework run or after `READY_FOR_VERIFY`.
-- **Allowed writes:**
-  - `.work/handoff/evidence.md` — authored by `execute`.
-  - `.work/scripts/` — new self-asserting proof scripts.
-  - `.work/tmp/` — temporary files per conventions.
-  - Production/test code via subagents only.
-- **Allowed `work.sh` commands (orchestrator):** `get <base|pass:<N>|latest>`, `diff [--patch|--stat|--name-status|--name-only] <lhs..rhs>`, `record`, `undo`, `iteration-id`, `help`
+**Orchestrator invariants:**
+- Stop only at `READY_FOR_VERIFY`, `NO_OP`, or `PLAN_REQUIRED`.
+- `.work/handoff/spec.md` is read-only; if missing, stop and ask the user to run `/new` + `/skill:plan`.
+- Keep one authoritative home per fact (`evidence.md`: Terminal State; `verdict.md`: findings/verdict/escalation; `spec.md` + plan memory: design).
 
-## Invariants
+## Spine
 
-- **Terminal states:** Stop only at `READY_FOR_VERIFY`, `NO_OP`, or `PLAN_REQUIRED`.
-- **In-session escalation:** When a human decision is required (for example, implementation would contradict the spec/ADR, a one-way-door change is needed per conventions, the Implementer violated the fixed test contract, the Step 4 gate or runtime proof fails after two repair attempts, or a spec §6 `PLAN_REQUIRED` trigger fires), present the conflict, options, and recommendation to the user and wait for the decision. If the decision stays within the current spec/ADRs, apply it and continue in the same session with no handoff artifact. If it requires changing the spec, ADR, public contract, or a one-way-door commitment, route to `PLAN_REQUIRED`.
-- **Spec is read-only:** Never create, modify, or delete `.work/handoff/spec.md`. If it is missing, stop and ask the user to run `/new` followed by `/skill:plan`.
-- **One authoritative home per fact:** keep each artifact to its template fields (`evidence.md`: Terminal State; `verdict.md`: findings/verdict/escalation; `spec.md` + plan memory: design decisions).
-- **`PLAN_REQUIRED` finalize-pass flow:** When routing to `PLAN_REQUIRED`, follow `$SKILL/references/plan-required.md`.
-- **Test/implementation separation:** A fresh-context Test Writer authors behavioral/regression tests at public interfaces, without production behavior. For features/bugs it may declare minimal stub/interface signatures so tests compile and fail behaviorally; for fresh-run pure refactors it must author characterization/seam tests passing on unmodified code (no compile-and-fail stubs). The orchestrator validates tests against the spec before implementation. The fresh-context Implementer treats tests as read-only—never weakening, deleting, adding, or mocking them—and implements only production code.
-- **Read-only test set:** Once snapshotted for this run, it contains every tracked or untracked file in the worktree matching the repo's test layout: use the test discovery config when present, otherwise paths/filenames matching common test patterns (`test/`, `tests/`, `__tests__/`, `*.test.*`, `*.spec.*`, `*_test.*`), including fixtures and helpers under those directories. List any unmatched test paths explicitly. Signature-only stubs are not in the set. Snapshot it to `.work/tmp/readonly-paths.txt` and pass it to the Implementer as a fixed contract.
-- **Boundary discipline:** Parse untrusted boundary inputs into strict types and enforce value invariants (e.g., non-null/finite cells in containers or tables) once at the ingestion seam—unless the spec preserves missing values as domain data—so downstream code and tests assume clean inputs without repeating defensive checks.
+1. **Preflight & classify run.**
+   - Run `$SKILL/modes/preflight.md` (`gitignore_mode: require`, `require_iteration: init`).
+   - Read `.work/handoff/spec.md` (and `GLOSSARY.md` / referenced `docs/adr/` if present). Classify from `verdict.md`, `evidence.md`, and the spec's `**Plan Revision:**` line:
+     - `verdict.md` is `APPROVED`, or `evidence.md` is `NO_OP` → **stop** (no work remaining; new work starts with `/new` + `/skill:plan`).
+     - `verdict.md` is `CHANGES_REQUIRED`, or `evidence.md` is `PLAN_REQUIRED` with a matching `**Plan Revision:**` (`Pass:` label, or `no pass` when omitted) → load `$SKILL/modes/rework.md`.
+     - `evidence.md` is `PLAN_REQUIRED` without a matching `**Plan Revision:**` → **stop** (`/new` + `/skill:plan`).
+     - `evidence.md` is `READY_FOR_VERIFY` and `verdict.md` is absent/unrecognized → **stop** (`/new` + `/skill:verify`).
+     - Any **other** contradictory or unrecognized handoff state → **stop**, report the exact conflict to the user, and do **not** route downstream.
+     - Both `verdict.md` and `evidence.md` absent → fresh run.
 
-## Steps
+2. **Baseline, Before proof & optional tests checkpoint.**
+   - Run the full check suite (per `$SKILL/references/definitions.md`) to confirm baseline state.
+   - Fresh run: check spec §6 `NO_OP` triggers; for a bug fix, reproduce first with an existing failing test or new self-asserting script under `.work/scripts/`. If `NO_OP` holds or the bug does not fail, load `$SKILL/modes/no-op.md`.
+   - Dispatch `test-writer` when new or strengthened assertions are needed (skip when existing tests already cover the behavior, e.g., dead-code/excuse-comment/structural cleanup or a fresh bug with an existing failing test):
+     - **Subagent:** `test-writer` — prompt: `<resolved $SKILL>/agents/test-writer.md` (do not read)
+     - **Access:** test files + minimal signature-only stubs (features/bugs only); no production behavior; no commits
+     - **Pass:** resolved paths (`spec.md`, `definitions.md`, optional `GLOSSARY.md`/`docs/adr/`, scratch rule), rework feedback, failing repro (if any)
+     - **Returns:** written test paths, stub paths, test command(s), and confirmation of test-type rule
+   - Validate Test Writer output against spec/rework feedback (re-dispatch once if wrong; still wrong or spec ambiguous → `$SKILL/modes/escalate.md`).
+   - Capture **Before proof**: fresh-run pure refactors capture `Before — Baseline Green` (if failing before any production edit, re-dispatch once, else escalate); features/reproduced bugs capture `Before — Red` command + 1-line failure signature.
+   - If Test Writer ran: stage and commit **only** its test files and signature-only stubs (never `.work/scripts/`), run `work.sh record` as this run's interim checkpoint pass, and snapshot the full worktree test layout (per `definitions.md`) to `.work/tmp/readonly-paths.txt`.
 
-1. **Load Blueprint, Domain Context & Classify Run.**
-   - Apply the `.work/` gitignore gate per conventions.
-   - Read `.work/handoff/spec.md` (missing: spec-read-only invariant); read `GLOSSARY.md` and referenced `docs/adr/` files if present.
-   - Classify from `.work/handoff/verdict.md`, `.work/handoff/evidence.md`, and the spec's `**Plan Revision:**` line:
-     - **Completed:** verdict is `APPROVED`, or evidence Terminal State is `NO_OP`. Stop and tell the user there is no work remaining; new work starts with `/new` + `/skill:plan`.
-     - **Rework run:** verdict is `CHANGES_REQUIRED`, or evidence Terminal State is `PLAN_REQUIRED` with a spec `**Plan Revision:**` matching the evidence's `Pass:` label (or `no pass` when omitted).
-     - **Plan required:** evidence Terminal State is `PLAN_REQUIRED` without a matching plan revision. Stop and tell the user to run `/new` followed by `/skill:plan`.
-     - **Inconsistent state:** evidence Terminal State is `READY_FOR_VERIFY` with `verdict.md` absent or unrecognized, or any other contradictory/unrecognized handoff state. Stop and tell the user to run `/new` then `/skill:verify`; never infer or resume an interrupted run.
-     - **Fresh run:** no prior handoff state (`verdict.md` and `evidence.md` absent).
-   - **Shared checks (fresh and rework):** run the iteration preflight in `$SKILL/references/conventions.md`.
-   - **Rework run actions:** on a rework run, follow `$SKILL/references/rework.md` for feedback loading and rework-only rules.
+3. **Dispatch Implementer.**
+   - If Test Writer was skipped, snapshot the full worktree test layout (per `definitions.md`) to `.work/tmp/readonly-paths.txt` before dispatch.
+   - **Subagent:** `implementer` — prompt: `<resolved $SKILL>/agents/implementer.md` (do not read)
+   - **Access:** production code only (may replace signature-only stubs); `.work/tmp/readonly-paths.txt` and `.work/scripts/` are read-only; no commits
+   - **Pass:** resolved paths (`spec.md`, `definitions.md`, `.work/tmp/readonly-paths.txt`, optional `GLOSSARY.md`/`docs/adr/`, scratch rule), rework feedback (must honor)
+   - **Returns:** per-slice summary, check results, and any blockers/conflicts
+   - Route any blocker or contract conflict to `$SKILL/modes/escalate.md`.
 
-2. **Establish Baseline, Before Proof & Tests Checkpoint.**
-   - Run the full check suite per conventions to confirm the baseline state.
-   - Check spec §6 `NO_OP` triggers before implementation on a fresh run; if one holds, write a `NO_OP` bundle to `.work/handoff/evidence.md` per `$SKILL/references/evidence-template.md`, confirm no tracked changes remain, and stop; do not dispatch the Test Writer or `/skill:verify`.
-   - **Fresh-run bug fix:** reproduce first with an existing failing test or a new self-asserting proof script under `.work/scripts/` exercising the public interface. If it does not fail, take the `NO_OP` exit above.
-   - **Dispatch Test Writer (when new or updated tests are needed):**
-     - Dispatch on fresh-run features/refactors/reproduced bugs, and on rework runs whose open items need new assertions that fail on the rework defect, or existing assertions strengthened to fail on it. Skip when existing tests already cover the behavior (e.g., dead-code, excuse-comment, or structural cleanup, or a fresh-run bug with an existing failing test).
-     - Give it the spec, domain context, rework feedback, and any failing reproduction; point out which locations are allowed for temporary files; have it write public-interface tests covering each ordered slice per the separation invariant.
-     - Validate against the spec and rework feedback per the separation invariant. Re-dispatch once if wrong; if still wrong or the spec is ambiguous, use the in-session escalation rule: resolve within spec and continue, or route to `PLAN_REQUIRED` without dispatching an Implementer.
-   - **Capture Before proof (before the tests checkpoint or dispatching the Implementer):**
-     - Fresh-run pure refactors/consolidations: capture the passing characterization/seam-test command/result on unmodified code (`Before — Baseline Green`); if they fail before any production edit, re-dispatch the Test Writer once to align them with existing behavior, re-run, and continue only if they pass unmodified; otherwise use the in-session escalation rule.
-     - Features and reproduced bugs: capture the failing reproduction/test command and one-line failure signature (`Before — Red`).
-   - **Tests checkpoint (only when a Test Writer was dispatched; skip runs record nothing here):** after Test Writer validation and Before proof, the orchestrator (never subagents) commits only the Test Writer's test files and any signature-only stubs (`git add` those paths, commit e.g. `swe tests checkpoint`). Before-proof scripts live under ignored `.work/` and are not committed. `work.sh record` marks this commit as this run's interim pass:<N>; remember whether this run recorded one. Snapshot the read-only set at this commit per the invariant. Do not limit the set to files the Test Writer touched, and do not derive it from `work.sh diff --name-only base..latest`.
-
-   _Completion criterion:_ Baseline state and Before proof captured; if a Test Writer was dispatched, validated tests checkpointed as `pass:<N>` containing only test files and signature-only stubs (no production behavior); or a fresh-run `NO_OP` exit. The read-only set is snapshotted here after a Test Writer checkpoint, else in Step 3.
-
-3. **Run Fresh-Context Implementer Subagent.**
-   - If no Test Writer ran, snapshot the read-only set per the invariant before dispatch. Give the Implementer the spec, domain context, rework feedback (must honor), the read-only set as a fixed contract, and the allowed temporary locations. It may replace signature-only stubs, must leave `.work/scripts/` proof scripts intact for `/skill:verify`, and never commits — the orchestrator owns all checkpoint and pass commits.
-   - For each open slice or rework item:
-     1. Implement the smallest change that turns (or keeps) the tests green, deleting superseded legacy code in the same slice. On a fresh run, delete an excuse comment only when it justifies a defect or a dead branch this slice removes.
-     2. Run the full check suite across all source and test targets.
-     3. If two fix attempts on the same premise fail the same check, stop guessing, inspect runtime state/types directly, and fix the root cause.
-
-   _Completion criterion:_ Every open slice/rework item is implemented or resolved in-session, and the full check suite passes cleanly with no new warnings or suppressions (or the blocker is escalated in-session and resolved or routed to `PLAN_REQUIRED`).
-
-4. **Verify Test Integrity, Run Real Artifact & Write `.work/handoff/evidence.md`.**
-   - Stage everything (`git add -A`). Tamper check: `git diff --cached --name-status -M -C` against this run's interim tests-checkpoint commit if one was recorded, else against `HEAD` (the previous pass/base). Flag any staged path in the snapshotted read-only set or matching the repo's test layout (`A`/`M`/`D`/`R`/`T`/`C`).
-   - If any such path was touched, or the Implementer reported a blocker, use the in-session escalation rule. Never accept changed test paths as the read-only baseline: stop and present the violation to the user. If the user directs a spec or test-contract change, route to `PLAN_REQUIRED` without running the gate or runtime proof. If the user directs an in-session correction within the current contract, restore/discard the touched test paths and re-run the affected slice or proof.
-   - If the tamper check is clean, run the full check suite and exercise the built artifact per Section 5 of the spec with a **self-asserting** script under `.work/scripts/` (non-zero exit on mismatch). Do this while `HEAD` is still the interim pass, or while the implementation is only staged when no interim pass exists. Retain new proof scripts for `/skill:verify`. If the suite or the proof fails, attempt at most two repairs within the current spec, re-running the failing check after each. If it still fails, use the in-session escalation rule; when the failure requires plan revision, record the failing command under §3 After and route to `PLAN_REQUIRED`.
-   - When the suite and the proof both pass: if this run recorded an interim pass, capture its commit (`checkpoint=$(git rev-parse HEAD)`) and run `work.sh undo` while `HEAD` is still that pass (soft reset keeps the index and drops the interim line). Re-stage any tracked files changed by the gate/proof (`git add -A`). If there are staged changes, re-run the tamper check against `$checkpoint` when an interim pass was captured, otherwise against `HEAD`, confirm no test path changed, commit the staged tests and implementation as one commit, then run `work.sh record`. When no staged changes exist, skip commit and `work.sh record`. The `NO_OP` path (Step 2) makes no commit, record, or undo.
-   - On `READY_FOR_VERIFY`, write or update `.work/handoff/evidence.md` per `$SKILL/references/evidence-template.md`.
-   - Clean scratch per conventions; retain `.work/scripts/`.
-   - On `READY_FOR_VERIFY`, tell the user to run `/new` followed by `/skill:verify`.
+4. **Finalize, prove & hand off.**
+   - Follow `$SKILL/modes/checkpoint-finalize.md` (`skip_tamper: false`, `outcome: ready`).
+   - On `READY_FOR_VERIFY`: write/update `.work/handoff/evidence.md` via `$SKILL/references/evidence-template.md`, clean `.work/tmp/` scratch (retain `.work/scripts/`), and prompt the user to run `/new` followed by `/skill:verify`.

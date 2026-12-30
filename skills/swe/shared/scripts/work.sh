@@ -24,7 +24,7 @@ cleanup_tmp() {
 trap cleanup_tmp EXIT
 
 usage() {
-  fail "usage: work.sh {init|iteration-id|record|get <base|pass:<N>|latest>|diff [--patch|--stat|--name-status|--name-only] <lhs..rhs>|squash|undo|help}"
+  fail "usage: work.sh {status|init|iteration-id|record|get <base|pass:<N>|latest>|diff [--patch|--stat|--name-status|--name-only] <lhs..rhs>|squash|undo|help}"
 }
 
 show_help() {
@@ -36,6 +36,11 @@ usage: work.sh <command> [args]
 Commands:
   help
       Print this help and exit 0.
+  status
+      Read-only inspection of .work/run/passes.jsonl and git state. Prints key=value lines
+      (state, work_gitignored, clean, head, iteration_id, base, base_ancestor, latest_pass,
+      latest_pass_commit, latest_pass_tree, head_is_latest_pass, squashed_through).
+      Exits 0 on successful inspection (even when state=none or clean=no).
   init
       Start an iteration. Requires a HEAD commit. Removes every .work/* entry except .work/ledger/ and /tmp/<previous-iteration-id>/ when recorded, writes the init line to .work/run/passes.jsonl, and prints the new iteration id.
   iteration-id
@@ -71,7 +76,6 @@ json_escape() {
       $'\b') out+='\b' ;;
       $'\f') out+='\f' ;;
       *)
-        # Escape other control characters as \u00XX; pass the rest through.
         local code hex
         LC_ALL=C printf -v code '%d' "'$c"
         if (( code < 32 )); then
@@ -86,7 +90,6 @@ json_escape() {
   printf '%s' "$out"
 }
 
-# Lowercase, collapse every run of non-[a-z0-9] to one "-", trim "-" at both ends.
 sanitize() {
   local s=${1,,}
   printf '%s' "$s" | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//'
@@ -116,8 +119,6 @@ require_passes_file() {
   [ -s "$passes_file" ] || fail "missing $passes_file (run: work.sh init)"
 }
 
-# Drop the previous iteration. Keep .work/ledger/. Best-effort /tmp/<id> removal.
-# Call after a HEAD commit exists and the new init line is staged.
 clear_previous_iteration() {
   local old_id="" old_line="" entry="" base=""
   if [ -s "$passes_file" ]; then
@@ -186,7 +187,6 @@ find_latest_pass() {
   [ -n "$latest_pass_line" ]
 }
 
-# Prints the commit SHA for a label (base|pass:<N>|latest); fails on unknown/missing labels.
 resolve_label() {
   local label=$1
   require_init_line
@@ -205,8 +205,7 @@ resolve_label() {
     pass:*)
       [[ $label =~ ^pass:[0-9]+$ ]] || fail "unknown label: $label"
       local wanted=${label#pass:}
-      local line="" t="" n=""
-      local found=""
+      local line="" t="" n="" found=""
       while IFS= read -r line || [ -n "$line" ]; do
         t=$(extract_str "$line" type || true)
         [ "$t" = "pass" ] || continue
@@ -246,6 +245,75 @@ case "$cmd" in
   help)
     [ $# -eq 0 ] || fail "usage: work.sh help"
     show_help
+    ;;
+
+  status)
+    [ $# -eq 0 ] || fail "usage: work.sh status"
+    work_gitignored="no"
+    if git check-ignore -q .work/ 2>/dev/null || git check-ignore -q .work/handoff 2>/dev/null; then
+      work_gitignored="yes"
+    fi
+    st=$(git status --porcelain --untracked-files=normal 2>/dev/null || true)
+    clean="no"
+    [ -z "$st" ] && clean="yes"
+    head_sha="none"
+    head_tree="none"
+    if head_sha=$(git rev-parse HEAD 2>/dev/null); then
+      head_tree=$(git rev-parse 'HEAD^{tree}' 2>/dev/null || printf 'none')
+    else
+      head_sha="none"
+    fi
+
+    if [ ! -s "$passes_file" ]; then
+      printf 'state=none\nwork_gitignored=%s\nclean=%s\nhead=%s\n' "$work_gitignored" "$clean" "$head_sha"
+      exit 0
+    fi
+
+    init_line=$(head -n 1 "$passes_file")
+    first_type=$(extract_str "$init_line" type || true)
+    id_value=$(extract_str "$init_line" iteration_id || true)
+    base_commit=$(extract_str "$init_line" commit || true)
+    if [ "$first_type" != "init" ] || [ -z "$id_value" ] || [ -z "$base_commit" ]; then
+      printf 'state=invalid\nwork_gitignored=%s\nclean=%s\nhead=%s\n' "$work_gitignored" "$clean" "$head_sha"
+      exit 0
+    fi
+
+    last_line=$(tail -n 1 "$passes_file")
+    last_type=$(extract_str "$last_line" type || true)
+    base_ancestor="no"
+    if [ "$head_sha" != "none" ] && git cat-file -e "${base_commit}^{commit}" 2>/dev/null && git merge-base --is-ancestor "$base_commit" HEAD 2>/dev/null; then
+      base_ancestor="yes"
+    fi
+
+    has_pass="no"
+    if find_latest_pass; then
+      has_pass="yes"
+    fi
+
+    if [ "$last_type" = "squashed" ]; then
+      sq_n=$(extract_num "$last_line" through_pass || true)
+      state="squashed"
+    elif [ "$has_pass" = "yes" ]; then
+      state="pass"
+    else
+      state="init"
+    fi
+
+    printf 'state=%s\nwork_gitignored=%s\nclean=%s\nhead=%s\niteration_id=%s\nbase=%s\nbase_ancestor=%s\n' \
+      "$state" "$work_gitignored" "$clean" "$head_sha" "$id_value" "$base_commit" "$base_ancestor"
+    if [ "$has_pass" = "yes" ]; then
+      head_is_latest="no"
+      if [ "$head_sha" = "$latest_pass_commit" ] && [ "$head_tree" = "$latest_pass_tree" ]; then
+        head_is_latest="yes"
+      fi
+      printf 'latest_pass=pass:%s\nlatest_pass_commit=%s\nlatest_pass_tree=%s\nhead_is_latest_pass=%s\n' \
+        "$latest_pass_n" "$latest_pass_commit" "$latest_pass_tree" "$head_is_latest"
+    else
+      printf 'latest_pass=none\nhead_is_latest_pass=n/a\n'
+    fi
+    if [ "$state" = "squashed" ] && [ -n "${sq_n:-}" ]; then
+      printf 'squashed_through=pass:%s\n' "$sq_n"
+    fi
     ;;
 
   init)

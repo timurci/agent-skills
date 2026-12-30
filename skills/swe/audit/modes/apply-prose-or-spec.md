@@ -1,0 +1,1 @@
+../../shared/modes/apply-prose-or-spec.md

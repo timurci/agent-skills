@@ -1,0 +1,44 @@
+# Execution Evidence Bundle
+
+<!-- Pure schema for `.work/handoff/evidence.md`. Sole authoritative owner of `Terminal State`. -->
+
+## Terminal State
+
+`READY_FOR_VERIFY` | `NO_OP` | `PLAN_REQUIRED`
+
+- **Pass:** `pass:<N>` recorded in this run (including a finalized `PLAN_REQUIRED` pass). Omit on `NO_OP` and whenever this run recorded no pass.
+
+## Planning Findings (only when Terminal State is `PLAN_REQUIRED`)
+
+- **Findings / Conflict:** <exact findings requiring plan revision>
+- **Work So Far:** <what was attempted or changed, or `None`; details in §§1–2>
+- **Options:** <concrete options>
+- **Recommendation:** <recommended option and why>
+
+## 1. Summary of Changes
+
+<2–4 sentences + compact ASCII/Mermaid diagram if control flow, module seams, or state transitions changed.>
+
+## 2. Files Changed
+
+- `<path>`: <1-line purpose>
+
+## 3. Before / After Proof
+
+### Before (Failing Repro / Red Seam Test / Refactor Baseline)
+
+Command: `<exact command, or N/A on NO_OP if no command ran>`
+- **Result:** <one-line failure signature (assertion/error, non-zero exit), or baseline/non-failing result>
+
+### After (Passing Check Suite & Runtime Execution)
+
+_Use `N/A` on `NO_OP` or on a `PLAN_REQUIRED` that stops before gate/runtime proof. Do not invent a pass signature._
+
+Gate Command: `<exact check command>` → `<PASS or FAIL summary>`
+Runtime Command: `<exact CLI / API / UI command>`
+Proof Artifacts: `<paths retained under .work/scripts/, marking non-rerunnable traces as "non-rerunnable: <path>", or "None">`
+- **Result:** <one-line pass or fail signature, or trace summary>
+
+## 4. Residual Uncertainty & Assumptions
+
+<Edge cases not covered by runtime proof, external assumptions, or areas to scrutinize. Do not copy verdict items or dead-end notes here.>

@@ -1,6 +1,6 @@
 # Principles & Philosophy of Agentic Software Engineering
 
-This document records the core assumptions and principles behind the `swe` suite. The dependency runs one way—every skill, template, and check implements these principles—so evaluate suite changes here first: refining workflow mechanics is wasted effort if an underlying assumption is flawed or a change works against it. The suite targets deliberate, scoped changes where architectural integrity and verification trust outweigh workflow overhead; trivial, low-risk edits are out of scope.
+This document records the core assumptions and principles behind the `swe` suite. The dependency runs one way—every policy, contract, skill, worker prompt, and script implements these principles—so evaluate suite changes here first: refining workflow mechanics is wasted effort if an underlying assumption is flawed or a change works against it. The suite targets deliberate, scoped changes where architectural integrity and verification trust outweigh workflow overhead; trivial, low-risk edits are out of scope.
 
 ---
 
@@ -31,7 +31,7 @@ The core rule is a strict split of truth: **source code is the single source of 
 - **Fast, clean, non-drifting truth:** Agents inspect code faster and more reliably than docs; always-loaded prose taxes every turn's context and drifts out of sync with what runs.
 - **Preventing pattern mimicry:** Agents copy patterns already in context and default to adding rather than deleting, leaving dead legacy code, half-finished migrations, or workaround comments that future agents repeat. Delete superseded patterns in the same change—unless a locked-in constraint requires coexistence—and periodically consolidate pre-existing drift.
 
-Keep **permanent non-code artifacts** (Tier 4 below) strictly separate from **transient workflow artifacts** (such as plans). Transient artifacts bridge phases and are never permanent repository truth.
+Keep **permanent non-code artifacts** (Tier 4 below) strictly separate from **transient workflow artifacts** (such as plans and backlogs). Transient artifacts bridge phases or periodic reviews and are never permanent repository truth.
 
 Corollary: **prefer encoding repository rules in code or executable checks** (types, tests, linters) over permanent prose.
 
@@ -76,21 +76,25 @@ Then evaluate **two independent axes** to decide both the tier and the approval 
 
 ## 5. Context Isolation & Role Separation
 
-Even in a well-structured repository, running an entire task inside one continuous session degrades reliability:
+Even in a well-structured repository, running an entire task inside one continuous context degrades reliability:
 
-- **Context pollution:** Exploratory dead ends, logs, and competing instructions accumulate, thinning attention and raising variance.
+- **Context pollution:** Exploratory dead ends, logs, competing instructions, and unused branch manuals accumulate, thinning attention and raising variance.
 - **Premature completion:** Visible later steps tempt the agent to rush the current step.
 - **Confirmation bias:** An agent that just wrote the code defends and rationalizes its own approach instead of looking for flaws.
-- **Role confusion:** Mixing feature execution with rule-making tempts promoting temporary friction into permanent repo rules (§4).
+- **Role confusion:** Mixing feature execution with rule-making—or mixing coordination with worker heuristics—blurs responsibilities and leaks temporary friction into permanent choices (§4).
 
-Separate distinct modes—**planning, implementation, adversarial verification, consolidation, and guardrail hardening**—into single-responsibility phases across clean context boundaries.
+Isolation operates on **two axes**:
 
-Because splitting sessions adds its own costs (lost detail across handoffs, re-reading files, drifted contracts), handoffs follow four invariants:
+1. **Across phases (skill boundaries):** Separate distinct modes—**planning, implementation, adversarial verification, consolidation, and guardrail hardening**—into single-responsibility phases across clean context boundaries via transient `.work/` artifacts and `/new`.
+2. **Within a phase (orchestrator vs. worker, and progressive disclosure):** An orchestrator owns control flow, isolation boundaries, gates, and user decisions; delegated workers own bounded cognitive tasks behind narrow, black-box interfaces. The orchestrator knows *what* a worker produces and *what* it may touch—never *how* the worker does its job internally. Likewise, conditional modes and rare exits load only when triggered, keeping the happy-path backbone uncluttered.
+
+Because splitting context adds its own costs (lost detail across handoffs, re-reading files, drifted contracts), handoffs follow five invariants:
 
 - **Carry intent and pointers, not restated code truth:** Pass what _cannot_ be derived from the repository (decisions, constraints, open questions, rejected options), and point to exact file paths for current behavior.
+- **Pass prompt paths, not worker internals:** Hand delegated workers the path to their own prompt file rather than pasting worker instructions into the orchestrator.
 - **Reviewers verify the work itself:** The reviewer checks the change directly. Claims about the change, from any source, are not evidence.
 - **Explicit boundaries, bounded lifetime:** Use structured, inspectable handoff shapes so missing inputs fail visibly rather than being inferred silently. Transient handoff artifacts never become permanent repository truth (§2).
-- **Split at narrow interfaces:** Isolate phases only when the contract between them is thinner than the reasoning inside each; splitting tightly coupled work costs more than a single session loses.
+- **Split at narrow interfaces:** Isolate phases or workers only when the contract between them is thinner than the reasoning inside each; splitting tightly coupled work costs more than a single context loses.
 
 ---
 
@@ -113,3 +117,24 @@ Reliable outcome evidence therefore rests on two mechanisms:
   - _Verdict:_ Report up to two parts, and include only the parts that apply. **Approved:** the acceptance criteria this part of the change meets. **Changes required:** the implementation misses criteria the plan already set (the next step is execution with the verdict), or the diff depends on a design choice the plan never made or crosses a line the spec did not authorize (the next step is the user re-planning, not execution). Approval covers only criteria that were met. Advisory observations—taste, optional follow-ups, out-of-scope hazards—stay notes beside the verdict.
   - _Ground findings:_ Each verdict part cites the acceptance criterion, spec clause, invariant, or principle it rests on, alongside concrete evidence (a repro or a failing command).
   - _Compact, auditable summary:_ Report the verdict parts that apply, the blast radius, the commands and results run, what could not be verified, and residual uncertainty.
+
+---
+
+## 7. Suite Architecture: Information Layers & Determinism
+
+The `swe` suite is itself an agent-first codebase, so it obeys §§2–5 directly. Maintenance breaks down when different kinds of information—definitions, schemas, control flow, rare branches, worker checklists, and state-checking mechanics—live in the same files and drift apart.
+
+The suite therefore separates runtime information into **five distinct layers** backed by **deterministic tooling**, with one-way dependencies:
+
+1. **Policy & Definitions** — timeless, skill-agnostic meanings and governance rules (safe to pass to any worker).
+2. **Artifact Contracts** — pure schemas defining handoff and state shapes (no workflow algorithms or role-specific procedures).
+3. **Orchestrator Spines** — each skill's happy-path sequence, file/script contract, black-box dispatch cards, and terminal routes.
+4. **Conditional Modes** — triggered, rare, mechanically dense, or cross-skill sub-flows loaded only when active.
+5. **Worker Prompts** — self-contained execution instructions for delegated subagents, invisible to the orchestrator.
+
+Two corollaries govern suite maintenance:
+
+- **One authoritative home per fact (standardize by layer, not by copying):** A definition, schema, sub-flow, or worker checklist lives in exactly one layer and one file. Higher layers point to it; they never restate it.
+- **Deterministic tooling over prose state checks (Tier 3 applied to the suite):** Any invariant checkable by inspecting git, `.work/`, symlinks, or file references belongs in deterministic scripts—not in prose instructions that agents re-interpret each turn.
+
+Operational rules enforcing these layers—directory layout, dispatch-card format, anti-patterns, and the pre-merge checklist—live in [`WRITING.md`](WRITING.md). Navigation lives in [`ONBOARDING.md`](ONBOARDING.md).

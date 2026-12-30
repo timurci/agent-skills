@@ -1,1 +1,1 @@
-../../shared/references/spec-template.md
+../../shared/contracts/spec-template.md

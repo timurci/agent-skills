@@ -1,1 +1,1 @@
-../../shared/references/verdict-template.md
+../../shared/contracts/verdict-template.md
