@@ -16,7 +16,7 @@ Before adding or editing a line, classify it into the single layer it belongs to
 | **3. Orchestrator Spine** | `<skill>/SKILL.md` | Orchestrator only | Role (2 lines), file/script contract, happy-path numbered steps, 4-line Dispatch Cards, terminal routes | Subagent "how-to" checklists, rare/conditional procedures, long Invariants walls, raw JSONL parsing |
 | **4. Conditional Modes** | `<skill>/modes/*.md`, `shared/modes/*.md` | Orchestrator *only when triggered* | Triggered run modes (`rework`, `revisit`, `new-iteration`), rare/terminal exits (`no-op`, `plan-required`, `escalate`, `spikes`), dense mechanics (`checkpoint-finalize`, `ledger-update`), parameterized cross-skill flows (`preflight`, `apply-prose-or-spec`) | Happy-path steps duplicated from `SKILL.md`, static definitions belonging in Layer 1, tiny 2-line checks |
 | **5. Worker Prompts** | `<skill>/agents/*.md` | Dispatched subagent *only* | Goal, Inputs You Receive, Hard Boundaries, Method/Checklist, Output Format | `$SKILL` paths, `work.sh` commands, iteration lifecycle, user-approval gates, git commit instructions |
-| **Tooling (Tier 3)** | `shared/scripts/work.sh`, `setup-symlinks.sh`, `test/` | Called by orchestrator / maintainer | Deterministic state inspection, git/pass operations, interactive skill installation, maintenance checks (symlinks, `$SKILL/...` references, prompt isolation, shell syntax) | Judgment calls, policy trade-offs |
+| **Tooling (Tier 3)** | `shared/scripts/work.sh`, `setup-symlinks.sh`, `test/` | Called by orchestrator / maintainer | Deterministic state inspection, git/pass operations, interactive skill installation, suite structure checks (`test/structure/`) and script checks (`test/scripts/`) | Judgment calls, policy trade-offs |
 
 **One-way dependency rule:** Layer 1 knows nothing about Layers 3–5. Layer 2 knows nothing about Layers 3–5. Layer 5 receives resolved paths from Layer 3 and never invokes Layer 4 or tooling lifecycle commands.
 
@@ -94,7 +94,7 @@ Keep modes strictly self-contained for their branch. If a mode needs to share me
 - **Canonical files live in `shared/`; skills link only what they use.** Never copy real files into `<skill>/references/`, `<skill>/modes/`, or `<skill>/scripts/`.
 - **Every `$SKILL/...` path must resolve inside that skill.** Never write `../shared/...` inside `SKILL.md`, `modes/`, or `agents/`.
 - **Include transitive mode links:** If a skill symlinks a shared mode that invokes `$SKILL/modes/preflight.md` or `$SKILL/references/permanent-prose.md`, symlink those targets too.
-- **Validate mechanically:** Run `./skills/swe/test/run.sh` after any move, rename, or path edit; it checks the internal symlink manifest, `$SKILL/...` references, worker prompt isolation, and shell syntax.
+- **Validate mechanically:** Run `./skills/swe/test/run.sh` after any move, rename, path edit, or `work.sh` change; it runs `test/structure/` and `test/scripts/`.
 
 ---
 
@@ -126,4 +126,4 @@ Keep modes strictly self-contained for their branch. If a mode needs to share me
 - [ ] All deterministic `.work/` / git state checks call `work.sh status` rather than parsing JSONL in prose.
 - [ ] Unknown or contradictory states fail closed instead of routing downstream.
 - [ ] `ONBOARDING.md` and `README.md` still contain zero step-by-step branch mechanics.
-- [ ] `./skills/swe/test/run.sh` exits `0` (symlinks, references, prompt isolation, and shell syntax).
+- [ ] `./skills/swe/test/run.sh` exits `0` (structure and script checks).

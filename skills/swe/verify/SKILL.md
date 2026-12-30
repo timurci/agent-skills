@@ -24,8 +24,8 @@ You are the **Verification Orchestrator**. Audit the `base..latest` diff with tw
 2. **Dispatch two isolated read-only reviewers in parallel.**
    - **Subagent 1:** `spec-breaker` — prompt: `<resolved $SKILL>/agents/spec-breaker.md` (do not read)
    - **Subagent 2:** `arch-proof-auditor` — prompt: `<resolved $SKILL>/agents/arch-proof-auditor.md` (do not read)
-   - **Access (both):** read-only; must **not** read `.work/handoff/verdict.md` or `.work/ledger/patterns.md`; no tracked or scratch writes; no commits
-   - **Pass (both):** resolved paths (`spec.md`, `evidence.md`, `.work/run/verify.diff`, `definitions.md`, optional `GLOSSARY.md`/`docs/adr/`, `.work/scripts/` for auditor), scratch policy, plus orchestrator-injected active prior findings + `Escalation Decision` constraints
+   - **Access (both):** read-only; must **not** read `.work/handoff/verdict.md` or `.work/ledger/patterns.md`; no tracked writes; scratch per `definitions.md` (remove before returning); no commits
+   - **Pass (both):** resolved paths (`spec.md`, `evidence.md`, `.work/run/verify.diff`, `definitions.md`, optional `GLOSSARY.md`/`docs/adr/`, `.work/scripts/` for auditor), current iteration ID (for scratch per `definitions.md`), plus orchestrator-injected active prior findings + `Escalation Decision` constraints
    - **Returns (both):** 4 separated sections (`Blocking Findings`, `Excuse Comments / Dead Code`, `Advisory Observations`, `Prevention Candidates`) in reply
 
 3. **Independently re-run gate & runtime proof, then write verdict.**

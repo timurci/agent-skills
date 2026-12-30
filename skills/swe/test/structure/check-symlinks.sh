@@ -4,7 +4,7 @@
 # five skill directories.
 set -euo pipefail
 
-script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$script_dir"
 
 # Exact symlink manifest: "<skill>/<dest_rel> <target_rel_from_dest_dir>"

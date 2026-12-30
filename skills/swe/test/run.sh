@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs all check-*.sh test modules in this directory and reports an aggregate
-# summary. All modules run even when some fail.
+# Runs all check-*.sh test modules under this directory tree and reports an
+# aggregate summary. All modules run even when some fail.
 set -euo pipefail
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -10,7 +10,7 @@ modules=()
 while IFS= read -r module; do
   [ -n "$module" ] || continue
   modules+=("$module")
-done < <(find . -maxdepth 1 -type f -name 'check-*.sh' -print | LC_ALL=C sort)
+done < <(find . -type f -name 'check-*.sh' -print | LC_ALL=C sort)
 
 if [ "${#modules[@]}" -eq 0 ]; then
   printf 'FAIL: no check-*.sh modules found in %s\n' "$script_dir" >&2

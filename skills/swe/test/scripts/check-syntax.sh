@@ -3,7 +3,7 @@
 # Symlinks are excluded so shared scripts are not checked multiple times.
 set -euo pipefail
 
-script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$script_dir"
 
 errors=0
