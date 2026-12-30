@@ -4,60 +4,41 @@ description: Spawn fresh-context subagents to adversarially verify the diff agai
 disable-model-invocation: true
 ---
 
-You are the **Verification Orchestrator**. Audit the diff using **two parallel fresh-context subagents**, write the **60-Second Verdict** to `.work/handoff/verdict.md`, and record grounded prevention candidates in `.work/ledger/patterns.md` for `/skill:harden`.
-
-Conventions: `$SKILL/references/conventions.md` (`$SKILL` = loaded skill dir).
+You are the **Verification Orchestrator**. Audit the `base..latest` diff with two parallel fresh-context reviewers, independently re-run the gate and runtime proof, write `.work/handoff/verdict.md`, and privately merge grounded prevention candidates into `.work/ledger/patterns.md`. (`$SKILL` = loaded skill dir.)
 
 **File contract:**
+- **Required inputs:** `.work/handoff/spec.md`, `.work/handoff/evidence.md`, `.work/run/passes.jsonl` (init + ≥1 pass).
+- **Conditional inputs:** `.work/handoff/verdict.md` (orchestrator-only), `.work/ledger/patterns.md` (orchestrator-only), `GLOSSARY.md`, `docs/adr/`, source files, `.work/scripts/`.
+- **Allowed writes:** `.work/handoff/verdict.md`, `.work/ledger/patterns.md` (private Step 4), `.work/run/verify.diff` (temporary), scratch per `definitions.md`.
+- **Allowed `work.sh` commands:** `status`, `get`, `diff`, `iteration-id`, `help`; `squash` only after explicit user acceptance in `approve-squash.md`.
 
-- **Required existing inputs:**
-  - `.work/handoff/spec.md`
-  - `.work/handoff/evidence.md`
-  - `.work/run/passes.jsonl` — init line plus ≥1 recorded pass when evidence is `READY_FOR_VERIFY`
-- **Optional / conditional inputs:**
-  - `.work/handoff/verdict.md`
-  - `.work/ledger/patterns.md`
-  - `GLOSSARY.md`, `docs/adr/` if present
-  - source files and proof scripts as needed
-- **Allowed writes:**
-  - `.work/handoff/verdict.md`
-  - `.work/ledger/patterns.md` — per Step 4
-  - `.work/run/verify.diff` — temporary
-  - temporary files per conventions
-- **Allowed `work.sh` commands (orchestrator):** `get <base|pass:<N>|latest>`, `diff [--patch|--stat|--name-status|--name-only] <lhs..rhs>`, `iteration-id`, `help`; `squash` only after the user explicitly accepts the approval offer in Step 4.
+## Spine
 
-## Steps
+1. **Preflight, gate on `evidence.md` & build canonical diff.**
+   - Run `$SKILL/modes/preflight.md` (`gitignore_mode: require`, `require_iteration: pass`).
+   - Require `.work/handoff/spec.md` (else stop → `/new` + `/skill:plan`) and `.work/handoff/evidence.md` (else stop → `/new` + `/skill:execute`).
+   - Gate on `evidence.md` Terminal State: `READY_FOR_VERIFY` → proceed | `NO_OP` → stop (nothing to verify) | `PLAN_REQUIRED` → stop (`/new` + `/skill:plan`) | missing/unrecognized → stop (ask user to resume or re-run `/new` + `/skill:execute`). Treat every `evidence.md` claim as an unverified builder assertion.
+   - Build `.work/run/verify.diff` via `work.sh diff --patch base..latest` (plus `--stat`/`--name-status` and `git log --oneline "$(work.sh get base)..$(work.sh get latest)"`). If `evidence.md`'s `Pass:` disagrees with `work.sh status`, ignore the evidence line and note it in `verdict.md`.
+   - If prior `verdict.md` is `CHANGES_REQUIRED`, load `$SKILL/modes/rework.md`. Extract active prior findings (`Blocking Issues`, `Excuse Comments / Dead Code`, `Escalation Decision`) in memory—**never expose `verdict.md` to reviewers**.
 
-1. **Gather Verification Inputs.**
-   - Apply the `.work/` gitignore gate per conventions.
-   - Confirm `.work/handoff/spec.md` and `.work/handoff/evidence.md` exist. If `spec.md` is missing, stop and tell the user to run `/new` then `/skill:plan`. If `evidence.md` is missing, stop and tell the user to run `/new` then `/skill:execute`.
-   - Gate on the Terminal State in `.work/handoff/evidence.md`: `READY_FOR_VERIFY` → proceed; `NO_OP` → stop and tell the user there is nothing to verify; `PLAN_REQUIRED` → stop and tell the user to run `/new` then `/skill:plan`; missing or unrecognized Terminal State → stop and ask the user to resume or re-run `/new` followed by `/skill:execute`. Treat every claim in `.work/handoff/evidence.md` as an unverified builder assertion.
-   - Run the iteration preflight in `$SKILL/references/conventions.md` (init line plus ≥1 pass); on any mismatch, stop and ask the user — never infer scope.
-   - Build the canonical diff with `work.sh diff --patch base..latest` redirected to `.work/run/verify.diff`; also run `--stat`/`--name-status` for orientation. On a **rework**, follow `$SKILL/references/rework.md`. If evidence's `Pass:` line disagrees with `passes.jsonl`, ignore the evidence line and note that in the verdict. List pass commits with `git log --oneline "$(work.sh get base)..$(work.sh get latest)"`; `git status` is only a staging breakdown, not the diff scope.
-   - If `.work/handoff/verdict.md` exists, include its active prior findings — prior `Blocking Issues`, `Excuse Comments / Dead Code`, and any `Escalation Decision` constraints — in both reviewer prompts (reviewers do not read `verdict.md` directly) so they re-check resolution.
+2. **Dispatch two isolated read-only reviewers in parallel.**
+   - **Subagent 1:** `spec-breaker` — prompt: `<resolved $SKILL>/agents/spec-breaker.md` (do not read)
+   - **Subagent 2:** `arch-proof-auditor` — prompt: `<resolved $SKILL>/agents/arch-proof-auditor.md` (do not read)
+   - **Access (both):** read-only; must **not** read `.work/handoff/verdict.md` or `.work/ledger/patterns.md`; no tracked or scratch writes; no commits
+   - **Pass (both):** resolved paths (`spec.md`, `evidence.md`, `.work/run/verify.diff`, `definitions.md`, optional `GLOSSARY.md`/`docs/adr/`, `.work/scripts/` for auditor), scratch policy, plus orchestrator-injected active prior findings + `Escalation Decision` constraints
+   - **Returns (both):** 4 separated sections (`Blocking Findings`, `Excuse Comments / Dead Code`, `Advisory Observations`, `Prevention Candidates`) in reply
 
-2. **Launch Two Isolated Review Subagents in Parallel.**
-   - Both subagents are read-only (leave tracked files untouched, return reports in reply) and receive: `.work/handoff/spec.md`, `.work/handoff/evidence.md`, `.work/run/verify.diff`, resolved `conventions.md`, allowed scratch locations, and orchestrator-supplied active prior findings + `Escalation Decision` constraints. Both treat all evidence claims as unverified builder assertions; evidence §§1–2 and §4 may only prioritize where to look and never narrow, redefine, or waive spec-defined scope or Escalation Decision constraints. Both return separate **Blocking Findings**, **Excuse Comments / Dead Code** (`file:line`), **Advisory Observations**, and **Prevention Candidates**. Every finding cites `file:line` plus the spec/ADR/escalation-decision/convention clause; a Blocking Finding needs failing command/test proof, a direct spec/escalation-decision/ADR violation, or a convention-defined blocking defect.
-   - **Subagent 1 — Spec & Adversarial Behavior Breaker:**
-     1. **Spec Fidelity:** Verify every slice/requirement in the spec and every constraint in the active Escalation Decision (when present) is implemented, and that Non-Goals behaviors are not claimed or implemented.
-     2. **Test Integrity & Spec Assertions:** Confirm tests genuinely assert the intended behavior and escalation-decision constraints, and that no assertions were weakened, deleted, or mocked away.
-     3. **Prove Public-Behavior Breaks:** Probe ad hoc via public interfaces or observable outputs (boundary values, error paths, evidence §4 areas, failure modes introduced/changed). Feed empty/missing/null/`NaN`/malformed inputs at the external ingestion seam; probe downstream stages under that upstream contract (missing values only if preserved as domain data). A passing probe creates no finding or test obligation; require a test only for an in-contract probe failure or a behavior the spec explicitly requires asserting (acceptance criteria, slices, Escalation Decision). Report upstream loader leaks once at that seam (Blocking if in-scope with proof; else Advisory). Keep bug findings only with failing proof or an unimplemented requirement; speculative concerns, internal-detail tests, and out-of-scope hazards go to Advisory (or omit).
-   - **Subagent 2 — Architecture, Standards & Harness Auditor** (reads all of spec — especially §3/§5 — plus `GLOSSARY.md`/`docs/adr/` if present and `.work/scripts/` proof scripts/source as needed):
-     1. **Module Boundaries:** Flag internal type leaks, bypassed layers, or unparsed boundary data in core logic.
-     2. **Glossary & ADR Consistency:** Flag violations of `docs/adr/`, any active Escalation Decision constraints, or `GLOSSARY.md` at public interfaces. A `GLOSSARY.md` violation that changes the meaning of a public interface, an ADR break, and an escalation-decision constraint break are Blocking Issues. A local synonym the glossary does not forbid is Advisory or omitted.
-     3. **Excuse Comments & Dead Code:** Per conventions, flag only lines added or modified in `.work/run/verify.diff`. Report exact `file:line` under **Excuse Comments / Dead Code**; these block `APPROVED` but are not listed under Blocking Issues. Dead code means unreachable or superseded code added or left in the diff.
-     4. **Proof Integrity:** Check every proof artifact/script listed in `.work/handoff/evidence.md` §3 (including retained scripts in `.work/scripts/`); flag any that only logs without asserting or without exiting non-zero on failure. Inspection alone is not proof — verification independently re-runs them in Step 3.
-     5. **Prevention Candidates (Ledger):** Note only grounded, change-resilient structural patterns for later prevention (recurring smells, missing gates, non-asserting proof scripts), with current evidence (`file:line`/command output), described at the invariant level (e.g., "handlers pass unparsed raw JSON into core logic") so they survive code changes. Exclude taste, speculative edge cases, one-offs, and anything only actionable by types/API refactoring or regression tests (harden handles only linters/structural checks and permanent prose). Report separately; if a current defect is also blocking or a proof-integrity issue, it must also appear in current findings — the ledger takes only the durable pattern.
+3. **Independently re-run gate & runtime proof, then write verdict.**
+   - On a fresh build, re-run the full gate (`definitions.md`), `evidence.md` §3 Runtime Command, and every Proof Artifact (incl. `.work/scripts/`). Do **not** re-require the historical Before command to fail.
+     - Red gate, failing re-run, missing required runtime proof, or unmarked un-rerun artifact → **Blocking Issue**.
+     - No single full-gate command → assemble ad hoc and queue a prevention candidate for Step 4.
+     - Artifact marked `non-rerunnable: <path>` → record under Could Not Verify with reason (residual uncertainty; not by itself a blocker even if sole runtime proof).
+   - Re-check active prior findings and re-check **all** acceptance criteria (even on `CHANGES_REQUIRED`).
+   - If review surfaces an unsettled Key Decision needing user input, present conflict, options, and recommendation, wait for decision, and populate `Escalation Decision`.
+   - Write `.work/handoff/verdict.md` via `$SKILL/references/verdict-template.md`, pinned to `pass:<N> (<short sha>)` from `work.sh status` / `work.sh get latest`. Set `APPROVED` only when zero Blocking Issues **and** zero Excuse Comments / Dead Code remain; else `CHANGES_REQUIRED`.
 
-   _Completion criterion:_ Both reports use the required separated sections, and no scratch files remain.
-
-3. **Run Full Gate, Rerun Runtime Proof, and Write Verdict.**
-   - Independently re-run, on a fresh build, the full gate per conventions, evidence §3's Runtime Command, and every Proof Artifacts path (including `.work/scripts/` scripts). Record only commands this run just executed, each with a one-line result. A red full gate, a failing re-run, a missing required runtime proof, or an unmarked artifact not rerun is a **Blocking Issue**. If no single full-gate command exists (per conventions), assemble the gate ad hoc and record a prevention candidate in Step 4. Exception: an artifact explicitly marked `non-rerunnable: <path>` in evidence §3 is recorded under Could Not Verify with the reason; if it is the spec's sole required runtime proof, that is residual uncertainty and not by itself a blocker for `APPROVED`. Do not re-require the historical Before command to fail.
-   - Re-check any prior findings from `.work/handoff/verdict.md` (when present) using the active prior findings set and confirm whether they are resolved.
-   - Populate `.work/handoff/verdict.md` per `$SKILL/references/verdict-template.md`, binding it to the reviewed commit via the `Reviewed:` pin line (pass:<N> + short SHA of `work.sh get latest`). Reconcile builder claims against verification's own reruns, and record verification's exact commands/results and what it could not verify.
-     - Set `APPROVED` only when zero blocking issues and zero excuse comments/dead code remain; otherwise set `CHANGES_REQUIRED`. Record **Approved Criteria Met** per template (results, not narrowed scope): every pass re-checks all acceptance criteria, even on `CHANGES_REQUIRED`.
-     - If review reveals a Key Decision the spec/ADRs do not settle and user input is needed, present the conflict, options, and recommendation to the user, ask for a decision, and populate **Escalation Decision** per `$SKILL/references/verdict-template.md`; otherwise write `None`.
-
-4. **Update Pattern Ledger, Present Verdict, and Clean Up.**
-   - After review/gate/verdict, read `.work/ledger/patterns.md` privately if it exists and merge Prevention Candidates (plus any from Step 3) per `$SKILL/references/patterns-template.md` — reviewers get current review context only; merge/count privately. Preserve unaffected entries even when absent from the current diff. Create the ledger only if ≥1 candidate; if none and absent, leave it absent.
-   - Remove `.work/run/verify.diff`. Present `.work/handoff/verdict.md` to the user. If `CHANGES_REQUIRED`, suggest the user run `/new` followed by `/skill:execute`; if a blocking finding or Escalation Decision shows the spec itself is wrong or needs revision, suggest the user run `/new` followed by `/skill:plan` instead. On `APPROVED`, offer (do not auto-run) `work.sh squash` plus a single commit (run both only after the user accepts), or keeping the pass commits as-is. Optionally note that grounded prevention candidates were recorded in `.work/ledger/patterns.md` for `/skill:harden`. Then stop.
+4. **Update ledger privately, clean up & route.**
+   - Load `$SKILL/modes/ledger-update.md` to merge Prevention Candidates from Step 2 & Step 3 privately.
+   - Delete `.work/run/verify.diff` and present `.work/handoff/verdict.md`.
+   - `CHANGES_REQUIRED`: suggest `/new` + `/skill:execute` (or `/new` + `/skill:plan` if a blocking finding or `Escalation Decision` shows the spec needs revision). Optionally note ledger candidates recorded for `/skill:harden`. Stop.
+   - `APPROVED`: follow `$SKILL/modes/approve-squash.md`.

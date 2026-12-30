@@ -1,1 +1,1 @@
-../../shared/references/evidence-template.md
+../../shared/contracts/evidence-template.md

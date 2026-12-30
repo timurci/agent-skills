@@ -1,26 +1,58 @@
 # Personal Software Factory — Onboarding
 
-The `swe/` skills hand off via a gitignored **`.work/`** folder so every phase boundary prompts `/new` (fresh context) before running the next skill—including `execute`→`verify` and `verify`→`execute`. All `.work/` contents are transient, not permanent repository truth.
+The `swe/` skills coordinate through a gitignored **`.work/`** folder so every phase boundary crosses `/new` (fresh context)—including `execute → verify` and `verify → execute`. All `.work/` contents are transient run state or backlog evidence, never permanent repository truth.
 
-- **Handoff artifacts (`.work/handoff/`):**
-  - **`.work/handoff/spec.md`** — Task blueprint written only by `plan`, `audit`, or `harden`; read-only for `execute` and `verify`. Schema: [`shared/references/spec-template.md`](shared/references/spec-template.md)
-  - **`.work/handoff/evidence.md`** — Current before/after receipts, authored only by `execute`; its Terminal State (`READY_FOR_VERIFY` / `NO_OP` / `PLAN_REQUIRED`) is the sole authoritative pass outcome. On `PLAN_REQUIRED`, it carries Planning Findings and work-so-far for a `plan` revisit. Schema: [`shared/references/evidence-template.md`](shared/references/evidence-template.md)
-  - **`.work/handoff/verdict.md`** — 60-second verification verdict authored only by `verify`: verdict, approved criteria met, optional escalation decision, blocking/advisory findings, commands & evidence executed, residual uncertainty, and merge danger/blast radius. Schema: [`shared/references/verdict-template.md`](shared/references/verdict-template.md)
-- **Plan memory (`.work/memory/plan.md`):** Written only by `plan`. Explicit agreements and rejected alternatives for this iteration. Read again only when the user explicitly revisits, edits, or continues this iteration. `work.sh init` removes it. Schema: [`shared/references/memory-template.md`](shared/references/memory-template.md)
-- **Persistent cross-iteration ledger (`.work/ledger/`):**
-  - **`.work/ledger/patterns.md`** — Gitignored cross-iteration transient backlog of grounded prevention candidates, preserved across iterations and new specs; not permanent repository truth. `verify` appends/updates entries with change-resilient invariant-level patterns, distinct-iteration counts, latest iteration and short commit, and evidence pointer; `harden` consumes and removes resolved/rejected/filtered entries periodically. Schema: [`shared/references/patterns-template.md`](shared/references/patterns-template.md)
-- **Run state (`.work/run/`):** recorded pass commits in `.work/run/passes.jsonl`, managed by [`shared/scripts/work.sh`](shared/scripts/work.sh) (`help`, `init`, `iteration-id`, `record`, `get`, `diff`, `squash`, `undo`). `init` requires a HEAD commit and removes the previous iteration's files under `.work/` except `.work/ledger/` before any new iteration file is written; skills confirm before initializing an open iteration. `plan` runs it at the start of a new iteration; an explicit revisit does not. `audit` and `harden` run it immediately before writing a fresh spec. `execute` records passes; `verify` diffs `base..latest` from the recorded passes and, on approval, offers `squash` to a single commit. Proof scripts live under `.work/scripts/`. Temporary scratch files for any skill or subagent follow [`shared/references/conventions.md`](shared/references/conventions.md).
+## Workflow map
 
-## The 5 Skills
+```mermaid
+flowchart TD
+  U[User intent] --> P[plan]
+  P -->|spec.md + memory/plan.md| E[execute]
+  E -->|READY_FOR_VERIFY + evidence.md| V[verify]
+  E -->|PLAN_REQUIRED| P
+  V -->|CHANGES_REQUIRED: impl miss| E
+  V -->|CHANGES_REQUIRED: design/spec gap| P
+  V -->|APPROVED| D[User: squash & commit or keep passes]
+  V -.->|grounded patterns| L[(ledger/patterns.md)]
+  L -.-> H[harden]
+  H -->|approved prose| PP[AGENTS.md / GLOSSARY / ADRs]
+  H -->|spec.md| E
+  A[audit] -->|approved prose| PP
+  A -->|spec.md| E
+```
 
-| Skill | Role | When | Output |
+## The 5 skills
+
+| Skill | Role | When | Subagent profiles (`agents/`) |
 | :--- | :--- | :--- | :--- |
-| **`/skill:plan`** | Architect | Start of a feature or fuzzy change. A revisit, edit, or continuation only when the user says so | Interviews the outline, then Key Decisions (design alternatives explored off-context) → finalized `.work/handoff/spec.md` plus `.work/memory/plan.md`. A new iteration runs `work.sh init` before any `.work/` write. An explicit revisit does not run `init`; it keeps the iteration id and rewrites spec and memory in place only when no execution state exists—except sanctioned mid-iteration returns from `execute` (`PLAN_REQUIRED`) or `verify` (spec/design revision), where it reads the findings, revises the same iteration |
-| **`/skill:execute`** | Autonomous Execution Orchestrator | After `plan` | Red/Green slices + runtime proof → `.work/handoff/evidence.md` (`READY_FOR_VERIFY` / `NO_OP` / `PLAN_REQUIRED`), recording each pass commit via `work.sh record` (tests checkpoint pass undone before the final pass on the clean path). Human blockers are resolved in-session with the user; decisions requiring spec/design changes return to `plan` as `PLAN_REQUIRED` |
-| **`/skill:verify`** | QA & Verdict Auditor | Before committing/merging | 2 parallel fresh-context reviewers + full gate over the `base..latest` pass diff → `.work/handoff/verdict.md` (60-second verdict pinned to the reviewed pass, with approved criteria met, optional escalation decision, blocking/advisory findings, residual uncertainty; suggests `/new` + `execute` or `plan`; on `APPROVED`, offers `work.sh squash` + single commit or keeping the pass commits) and appends grounded prevention candidates to `.work/ledger/patterns.md` |
-| **`/skill:harden`** | Prevention & Guardrail Designer (linters/structural checks and permanent prose only) | Periodically/on-demand outside daily feature work (when `.work/ledger/` has relevant patterns, the user quotes session friction, or the repo lacks a single full-gate command) | Evaluates/filters observed patterns (Robust vs. Stiff), gets approval → applies approved permanent-prose edits directly; writes `.work/handoff/spec.md` for approved executable guardrail work (`/new` + `/skill:execute`/`/skill:verify`); removes resolved/rejected ledger entries |
-| **`/skill:audit`** | Repository Auditor | Periodically outside feature work | 2 parallel subagents (architecture/weeds + permanent prose/existing guardrails) → applies approved prose pruning/edits or writes `.work/handoff/spec.md` for maintainability refactoring and existing guardrail/CI fixes |
+| **`/skill:plan`** | Upstream Planner | New feature, fuzzy change, or explicit revisit/continuation | `option-researcher` (parallel trade-off research, optional) |
+| **`/skill:execute`** | Execution Orchestrator | After `plan` (or `verify` `CHANGES_REQUIRED`) | `test-writer`, `implementer` (sequential, strict separation) |
+| **`/skill:verify`** | Verification Orchestrator | Before committing or merging | `spec-breaker`, `arch-proof-auditor` (parallel, read-only) |
+| **`/skill:harden`** | Guardrail & Prose Designer | Periodically when ledger has patterns, friction is quoted, or no single full gate exists | None (orchestrator-only) |
+| **`/skill:audit`** | Repository Auditor | Periodically outside feature work | `arch-weeds-auditor`, `prose-guardrails-auditor` (parallel, read-only) |
+
+## `.work/` artifact ownership
+
+| Path | Writer(s) | Reader(s) | Lifetime | Schema |
+| :--- | :--- | :--- | :--- | :--- |
+| `.work/handoff/spec.md` | `plan`, `audit`, `harden` | `execute`, `verify`, `plan` (revisit) | Current iteration | `shared/contracts/spec-template.md` |
+| `.work/handoff/evidence.md` | `execute` | `verify`, `execute` (rework), `plan` (revisit on `PLAN_REQUIRED`) | Current iteration | `shared/contracts/evidence-template.md` |
+| `.work/handoff/verdict.md` | `verify` | Human, `execute` (rework), `verify` (rework), `plan` (revisit from `verify`) | Current iteration | `shared/contracts/verdict-template.md` |
+| `.work/memory/plan.md` | `plan` | `plan` (explicit revisit only) | Current iteration | `shared/contracts/memory-template.md` |
+| `.work/ledger/patterns.md` | `verify` (append/merge), `harden` (consume/prune) | `harden` | Cross-iteration transient backlog | `shared/contracts/patterns-template.md` |
+| `.work/run/passes.jsonl` | `work.sh` only | `work.sh` only | Current iteration | Managed via `work.sh help` / `work.sh status` |
+| `.work/scripts/` | `execute` | `execute`, `verify` | Current iteration | Task-specific self-asserting proof scripts |
+| `.work/tmp/` | Active skill | Active skill | Single turn (cleaned on exit) | Ephemeral scratch |
+
+For operational rules (`init` timing, preflight gates, rework/revisit mechanics), see each skill's `SKILL.md` and `shared/modes/`. For philosophy and authoring rules, see [`PRINCIPLES.md`](PRINCIPLES.md) and [`WRITING.md`](WRITING.md).
 
 ## Symlinking into `~/.agents/skills/`
 
-Each skill bundles relative symlinks under its own `references/` and `scripts/` directories to only the shared files it uses. Symlink each skill directory into `~/.agents/skills/` (e.g., `~/.agents/skills/plan` → `skills/swe/plan`) and `$SKILL/...` paths resolve inside the skill without linking any shared folder. Canonical shared files live in [`shared/references/`](shared/references/) and [`shared/scripts/`](shared/scripts/).
+Each skill directory contains relative symlinks under `references/`, `modes/`, and `scripts/` pointing only to the files it uses under `shared/`. Symlink each skill directory individually into `~/.agents/skills/` (e.g., `~/.agents/skills/execute → skills/swe/execute`); every `$SKILL/...` path resolves inside that skill without linking `shared/`.
+
+After moving, adding, or deleting suite files, run:
+
+```bash
+./skills/swe/setup-symlinks.sh           # create/refresh symlinks and prune stale ones
+./skills/swe/setup-symlinks.sh --check   # verify symlinks, syntax, and all $SKILL/... references
+```

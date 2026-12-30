@@ -1,19 +1,33 @@
-# Software Engineering Skills
+# Software Engineering Skills (`swe`)
 
-A five-skill software factory. The daily feature loop is `plan → execute → verify`; `harden` and `audit` run periodically outside it. Work passes through a gitignored `.work/` folder so each phase starts with fresh context.
+A five-skill software factory built around strict separation of context, roles, and information layers.
 
-- [`plan/`](plan/) — interview on Key Decisions and write a finalized `.work/handoff/spec.md`. `.work/memory/plan.md` keeps explicit agreements and rejected alternatives for a revisit of this iteration.
-- [`execute/`](execute/) — autonomously implement the spec with Red-Green proof.
-- [`verify/`](verify/) — review the diff in fresh context and produce a verdict.
-- [`harden/`](harden/) — periodically turn grounded patterns into guardrails and permanent prose.
-- [`audit/`](audit/) — periodic repository health audit.
+- **Daily loop:** `plan → execute → verify` (with `/new` fresh-context boundaries via `.work/`).
+- **Periodic maintenance:** `harden` (new linters/structural checks & permanent prose) and `audit` (architecture weeds, stale prose, and broken/stiff guardrails).
+
+## Suite layout
+
+```text
+skills/swe/
+  PRINCIPLES.md          # Philosophy and design rationale (humans/maintainers)
+  WRITING.md             # Authoring rules, 5-layer model, anti-pattern catalog
+  ONBOARDING.md          # Navigation map: .work/ ownership, skill table, graph
+  setup-symlinks.sh      # Idempotent symlink setup + --check link validator
+  shared/
+    policy/              # Layer 1: static, skill-agnostic definitions & prose policy
+    contracts/           # Layer 2: pure artifact schemas (no workflow algorithms)
+    modes/               # Layer 4 (shared): parameterized conditional sub-flows
+    scripts/work.sh      # Deterministic .work/run & git state helper
+  <skill>/
+    SKILL.md             # Layer 3: concise orchestrator spine + dispatch cards
+    modes/               # Layer 4 (local): triggered branches (+ symlinks to shared/modes/)
+    agents/              # Layer 5: black-box subagent prompt files (read only by worker)
+    references/          # Symlinks to shared/policy/ & shared/contracts/ needed by this skill
+    scripts/             # Symlink to shared/scripts/work.sh
+```
 
 ## Documentation
 
-- [`ONBOARDING.md`](ONBOARDING.md) — end-to-end workflow, handoff artifacts, and how to run the skills.
-- [`PRINCIPLES.md`](PRINCIPLES.md) — philosophy and design rationale.
-- [`WRITING.md`](WRITING.md) — writing guidelines for authoring skills in this suite.
-- [`shared/references/`](shared/references/) — shared templates and conventions.
-- [`shared/scripts/`](shared/scripts/) — shared helper scripts, including `work.sh`.
-
-Each skill links the specific shared files it needs under its own `references/` and `scripts/` directories.
+- [`ONBOARDING.md`](ONBOARDING.md) — workflow graph, `.work/` artifact ownership, and setup.
+- [`PRINCIPLES.md`](PRINCIPLES.md) — core philosophy, Inverted Trust Pyramid, and isolation model.
+- [`WRITING.md`](WRITING.md) — normative authoring rules and anti-pattern catalog for maintaining this suite.

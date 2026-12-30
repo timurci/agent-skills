@@ -1,1 +1,0 @@
-../../shared/references/conventions.md
