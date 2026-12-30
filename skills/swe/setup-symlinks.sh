@@ -1,179 +1,120 @@
 #!/usr/bin/env bash
-# Creates/refreshes relative symlinks inside skills/swe/<skill>/ pointing to shared/
-# and verifies (--check) that no symlink is dangling and every $SKILL/... reference resolves.
+# Interactively links the five skills into a target skills directory.
 set -euo pipefail
 
+caller_dir=$PWD
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-cd "$script_dir"
-
-check_only=0
-if [ "${1:-}" = "--check" ]; then
-  check_only=1
-elif [ $# -gt 0 ]; then
-  printf 'usage: setup-symlinks.sh [--check]\n' >&2
-  exit 1
-fi
-
-# Exact symlink manifest: "<skill>/<dest_rel> <target_rel_from_dest_dir>"
-MANIFEST=(
-  # plan
-  "plan/references/definitions.md ../../shared/policy/definitions.md"
-  "plan/references/permanent-prose.md ../../shared/policy/permanent-prose.md"
-  "plan/references/spec-template.md ../../shared/contracts/spec-template.md"
-  "plan/references/memory-template.md ../../shared/contracts/memory-template.md"
-  "plan/modes/preflight.md ../../shared/modes/preflight.md"
-  "plan/modes/apply-prose-or-spec.md ../../shared/modes/apply-prose-or-spec.md"
-  "plan/scripts/work.sh ../../shared/scripts/work.sh"
-
-  # execute
-  "execute/references/definitions.md ../../shared/policy/definitions.md"
-  "execute/references/spec-template.md ../../shared/contracts/spec-template.md"
-  "execute/references/evidence-template.md ../../shared/contracts/evidence-template.md"
-  "execute/references/verdict-template.md ../../shared/contracts/verdict-template.md"
-  "execute/modes/preflight.md ../../shared/modes/preflight.md"
-  "execute/scripts/work.sh ../../shared/scripts/work.sh"
-
-  # verify
-  "verify/references/definitions.md ../../shared/policy/definitions.md"
-  "verify/references/spec-template.md ../../shared/contracts/spec-template.md"
-  "verify/references/evidence-template.md ../../shared/contracts/evidence-template.md"
-  "verify/references/verdict-template.md ../../shared/contracts/verdict-template.md"
-  "verify/references/patterns-template.md ../../shared/contracts/patterns-template.md"
-  "verify/modes/preflight.md ../../shared/modes/preflight.md"
-  "verify/scripts/work.sh ../../shared/scripts/work.sh"
-
-  # harden
-  "harden/references/definitions.md ../../shared/policy/definitions.md"
-  "harden/references/permanent-prose.md ../../shared/policy/permanent-prose.md"
-  "harden/references/spec-template.md ../../shared/contracts/spec-template.md"
-  "harden/references/patterns-template.md ../../shared/contracts/patterns-template.md"
-  "harden/modes/preflight.md ../../shared/modes/preflight.md"
-  "harden/modes/apply-prose-or-spec.md ../../shared/modes/apply-prose-or-spec.md"
-  "harden/scripts/work.sh ../../shared/scripts/work.sh"
-
-  # audit
-  "audit/references/definitions.md ../../shared/policy/definitions.md"
-  "audit/references/permanent-prose.md ../../shared/policy/permanent-prose.md"
-  "audit/references/spec-template.md ../../shared/contracts/spec-template.md"
-  "audit/modes/preflight.md ../../shared/modes/preflight.md"
-  "audit/modes/apply-prose-or-spec.md ../../shared/modes/apply-prose-or-spec.md"
-  "audit/scripts/work.sh ../../shared/scripts/work.sh"
-)
 
 SKILLS=(plan execute verify harden audit)
 
-is_expected_link() {
-  local rel=$1 entry dest
-  for entry in "${MANIFEST[@]}"; do
-    dest=${entry%% *}
-    if [ "$dest" = "$rel" ]; then
-      return 0
+preview_links() {
+  local target=$1 i=0 shown=3
+  for skill in "${SKILLS[@]}"; do
+    if [ "$i" -lt "$shown" ]; then
+      printf '  %s/%s -> %s/%s\n' "$target" "$skill" "$script_dir" "$skill"
     fi
+    i=$((i + 1))
   done
-  return 1
+  if [ "$i" -gt "$shown" ]; then
+    printf '  ... and %d more\n' "$((i - shown))"
+  fi
 }
 
-errors=0
+setup_symlinks() {
+  local home="${HOME:?HOME is not set}"
+  local target="$home/.agents/skills" custom answer link conflicts=0
 
-if [ "$check_only" -eq 0 ]; then
-  for entry in "${MANIFEST[@]}"; do
-    dest=${entry%% *}
-    target=${entry#* }
-    mkdir -p "$(dirname "$dest")"
-    ln -sfn "$target" "$dest"
-  done
+  printf 'Default target: %s\n' "$target"
+  printf 'Preview:\n'
+  preview_links "$target"
 
+  printf 'Use this path, or enter a different path? [Enter = default]: '
+  if ! IFS= read -r custom; then
+    printf '\nAborted (no input).\n'
+    return 1
+  fi
+  if [ -n "$custom" ]; then
+    case "$custom" in
+      '~') target="$home" ;;
+      '~'/*) target="$home/${custom#\~/}" ;;
+      '~'*)
+        printf 'error: unsupported tilde path: %s (only ~ and ~/... are supported)\n' "$custom" >&2
+        return 1
+        ;;
+      *) target="$custom" ;;
+    esac
+    case "$target" in
+      /*) ;;
+      *) target="$caller_dir/$target" ;;
+    esac
+    while [ "${target%/}" != "$target" ]; do target=${target%/}; done
+    [ -n "$target" ] || target=/
+    printf 'Preview:\n'
+    preview_links "$target"
+  fi
+
+  printf 'Proceed? [y/N] '
+  if ! IFS= read -r answer; then
+    printf '\nAborted.\n'
+    return 1
+  fi
+  case "$answer" in
+    y|Y) ;;
+    *) printf 'Aborted.\n'; return 1 ;;
+  esac
+
+  # Preflight all intended paths before creating anything.
+  if { [ -e "$target" ] || [ -L "$target" ]; } && [ ! -d "$target" ]; then
+    printf 'conflict: target exists and is not a directory: %s\n' "$target" >&2
+    conflicts=$((conflicts + 1))
+  fi
   for skill in "${SKILLS[@]}"; do
-    while IFS= read -r -d '' link; do
-      rel=${link#./}
-      if ! is_expected_link "$rel"; then
-        rm -f "$link"
-        printf 'removed stale symlink: %s\n' "$rel"
-      fi
-    done < <(find "./$skill" -type l -print0)
+    link="$target/$skill"
+    if [ -e "$link" ] || [ -L "$link" ]; then
+      printf 'conflict: path already exists: %s\n' "$link" >&2
+      conflicts=$((conflicts + 1))
+    fi
   done
-  chmod +x shared/scripts/work.sh setup-symlinks.sh
-fi
-
-# 1. Verify expected symlinks point to exact targets and resolve
-for entry in "${MANIFEST[@]}"; do
-  dest=${entry%% *}
-  target=${entry#* }
-  if [ ! -L "$dest" ]; then
-    printf 'FAIL: missing symlink %s (run: ./setup-symlinks.sh)\n' "$dest" >&2
-    errors=$((errors + 1))
-    continue
+  if [ "$conflicts" -gt 0 ]; then
+    printf 'setup-symlinks.sh: %d conflict(s) found; nothing created\n' "$conflicts" >&2
+    return 1
   fi
-  actual=$(readlink "$dest")
-  if [ "$actual" != "$target" ]; then
-    printf 'FAIL: symlink %s points to %s, expected %s\n' "$dest" "$actual" "$target" >&2
-    errors=$((errors + 1))
-    continue
-  fi
-  if [ ! -e "$dest" ]; then
-    printf 'FAIL: dangling symlink %s -> %s\n' "$dest" "$target" >&2
-    errors=$((errors + 1))
-  fi
-done
 
-# 2. Verify no unexpected symlinks remain under skill dirs
-for skill in "${SKILLS[@]}"; do
-  while IFS= read -r -d '' link; do
-    rel=${link#./}
-    if ! is_expected_link "$rel"; then
-      printf 'FAIL: unexpected symlink %s (not in MANIFEST)\n' "$rel" >&2
-      errors=$((errors + 1))
-    fi
-  done < <(find "./$skill" -type l -print0)
-done
+  mkdir -p "$target"
+  for skill in "${SKILLS[@]}"; do
+    ln -s "$script_dir/$skill" "$target/$skill"
+  done
+  printf 'OK: linked %d skills into %s\n' "${#SKILLS[@]}" "$target"
+}
 
-# 3. Verify every $SKILL/... and <resolved $SKILL>/... reference resolves inside that skill
-#    (Follow symlinks so shared/modes/*.md referenced by a skill are checked inside that skill too.)
-for skill in "${SKILLS[@]}"; do
-  while IFS= read -r -d '' md; do
-    while IFS= read -r ref; do
-      [ -n "$ref" ] || continue
-      rel_path=${ref#*\$SKILL/}
-      rel_path=${rel_path#*\$SKILL>/}
-      case "$rel_path" in
-        *\<*|*\>*) continue ;;
-      esac
-      if [ ! -e "$skill/$rel_path" ]; then
-        printf 'FAIL: unresolved reference %s in %s (missing %s/%s)\n' "$ref" "$md" "$skill" "$rel_path" >&2
-        errors=$((errors + 1))
-      fi
-    done < <(grep -oE '(\$SKILL>|\$SKILL)/[A-Za-z0-9_./<>-]+' "$md" 2>/dev/null | sed -E 's/[.,:;)]+$//' | sort -u || true)
-    if grep -q '\.\./shared/' "$md"; then
-      printf 'FAIL: direct ../shared/ reference in %s (use $SKILL/... instead)\n' "$md" >&2
-      errors=$((errors + 1))
-    fi
-  done < <(find -L "$skill" -type f -name '*.md' -print0)
-done
-
-# 4. Verify worker prompts stay isolated from $SKILL and work.sh
-for skill in "${SKILLS[@]}"; do
-  [ -d "$skill/agents" ] || continue
-  while IFS= read -r -d '' ag; do
-    if grep -qE '\$SKILL|work\.sh' "$ag"; then
-      printf 'FAIL: worker prompt %s references $SKILL or work.sh (pass resolved paths from orchestrator)\n' "$ag" >&2
-      errors=$((errors + 1))
-    fi
-  done < <(find "$skill/agents" -type f -name '*.md' -print0)
-done
-
-# 5. Verify shell script syntax
-if ! bash -n shared/scripts/work.sh; then
-  printf 'FAIL: syntax error in shared/scripts/work.sh\n' >&2
-  errors=$((errors + 1))
-fi
-if ! bash -n setup-symlinks.sh; then
-  printf 'FAIL: syntax error in setup-symlinks.sh\n' >&2
-  errors=$((errors + 1))
-fi
-
-if [ "$errors" -gt 0 ]; then
-  printf 'setup-symlinks.sh: %d check(s) failed\n' "$errors" >&2
+usage_error() {
+  printf 'usage: setup-symlinks.sh [help]\n' >&2
   exit 1
+}
+
+help() {
+  cat <<'EOF'
+usage: setup-symlinks.sh [help]
+
+With no arguments, interactively link the five skills into $HOME/.agents/skills
+by default, with a preview, an option to choose another path, and an
+all-or-nothing abort on conflicts.
+
+help: show this short description.
+EOF
+}
+
+if [ $# -gt 0 ]; then
+  case "$1" in
+    help)
+      [ $# -eq 1 ] || usage_error
+      help
+      exit 0
+      ;;
+    *)
+      usage_error
+      ;;
+  esac
 fi
 
-printf 'OK: %d symlinks verified, all $SKILL/ references resolve (incl. transitive links), worker prompts isolated, shell syntax OK\n' "${#MANIFEST[@]}"
+setup_symlinks
