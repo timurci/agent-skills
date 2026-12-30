@@ -48,11 +48,18 @@ For operational rules (`init` timing, preflight gates, rework/revisit mechanics)
 
 ## Symlinking into `~/.agents/skills/`
 
-Each skill directory contains relative symlinks under `references/`, `modes/`, and `scripts/` pointing only to the files it uses under `shared/`. Symlink each skill directory individually into `~/.agents/skills/` (e.g., `~/.agents/skills/execute → skills/swe/execute`); every `$SKILL/...` path resolves inside that skill without linking `shared/`.
+Each skill directory contains committed relative symlinks under `references/`, `modes/`, and `scripts/` pointing only to the files it uses under `shared/`. Link each skill directory individually into `~/.agents/skills/` (e.g., `~/.agents/skills/execute → skills/swe/execute`); every `$SKILL/...` path resolves inside that skill without linking `shared/`.
 
-After moving, adding, or deleting suite files, run:
+Run the interactive installer to link the five skills (`plan`, `execute`, `verify`, `harden`, `audit`) into `~/.agents/skills/`:
 
 ```bash
-./skills/swe/setup-symlinks.sh           # create/refresh symlinks and prune stale ones
-./skills/swe/setup-symlinks.sh --check   # verify symlinks, syntax, and all $SKILL/... references
+./skills/swe/setup-symlinks.sh
+```
+
+The installer previews the links, allows a custom target path (default `~/.agents/skills/`), asks for confirmation, and aborts without creating anything if the target exists but is not a directory or any of the five skill link paths already exists.
+
+After moving, adding, or deleting suite files, validate with:
+
+```bash
+./skills/swe/test/run.sh   # symlinks, references, prompt isolation, and shell syntax
 ```
