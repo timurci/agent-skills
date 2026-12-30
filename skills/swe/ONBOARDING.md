@@ -7,18 +7,21 @@ The `swe/` skills coordinate through a gitignored **`.work/`** folder so every p
 ```mermaid
 flowchart TD
   U[User intent] --> P[plan]
-  P -->|spec.md + memory/plan.md| E[execute]
-  E -->|READY_FOR_VERIFY + evidence.md| V[verify]
+  P <-.->|revisit| MP[(memory/plan.md)]
+  P -.->|approved prose| PP[AGENTS.md / GLOSSARY / ADRs]
+  P -->|spec| E[execute]
+  E -->|READY_FOR_VERIFY| V[verify]
+  E -->|NO_OP| N[Stop]
   E -->|PLAN_REQUIRED| P
   V -->|CHANGES_REQUIRED: impl miss| E
-  V -->|CHANGES_REQUIRED: design/spec gap| P
+  V -->|CHANGES_REQUIRED: spec gap| P
   V -->|APPROVED| D[User: squash & commit or keep passes]
-  V -.->|grounded patterns| L[(ledger/patterns.md)]
-  L -.-> H[harden]
-  H -->|approved prose| PP[AGENTS.md / GLOSSARY / ADRs]
-  H -->|spec.md| E
+  V -.->|patterns| L[(ledger/patterns.md)]
+  L <-.-> H[harden]
+  H -->|approved prose| PP
+  H -.->|else: spec| E
   A[audit] -->|approved prose| PP
-  A -->|spec.md| E
+  A -.->|else: spec| E
 ```
 
 ## The 5 skills
