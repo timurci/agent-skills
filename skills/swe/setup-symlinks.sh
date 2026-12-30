@@ -7,30 +7,111 @@ script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 SKILLS=(plan execute verify harden audit)
 
-preview_links() {
-  local target=$1 i=0 shown=3
-  for skill in "${SKILLS[@]}"; do
-    if [ "$i" -lt "$shown" ]; then
-      printf '  %s/%s -> %s/%s\n' "$target" "$skill" "$script_dir" "$skill"
-    fi
-    i=$((i + 1))
+# Enable colors only for interactive terminal output with color allowed.
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != "dumb" ]; then
+  esc=$'\033'
+  bold="${esc}[1m"
+  dim="${esc}[2m"
+  cyan="${esc}[36m"
+  green="${esc}[32m"
+  red="${esc}[31m"
+  yellow="${esc}[33m"
+  reset="${esc}[0m"
+else
+  bold=''
+  dim=''
+  cyan=''
+  green=''
+  red=''
+  yellow=''
+  reset=''
+fi
+
+# Print a path relative to $HOME or $caller_dir when it lies inside one of
+# them, choosing the most specific match; otherwise print the absolute path.
+abbreviate_path() {
+  local path=$1
+  while [ "$path" != "/" ] && [ "${path%/}" != "$path" ]; do
+    path=${path%/}
   done
-  if [ "$i" -gt "$shown" ]; then
-    printf '  ... and %d more\n' "$((i - shown))"
+
+  local best_len=-1 best_display=''
+  local which base prefix candidate match_len
+  for which in home caller; do
+    if [ "$which" = home ]; then
+      base=${HOME:-}
+      prefix='~'
+    else
+      base=${caller_dir:-}
+      prefix='.'
+    fi
+    [ -n "$base" ] || continue
+    while [ "$base" != "/" ] && [ "${base%/}" != "$base" ]; do
+      base=${base%/}
+    done
+
+    if [ "$path" = "$base" ]; then
+      candidate=$prefix
+      match_len=${#base}
+    elif [ "$base" = "/" ]; then
+      candidate="$prefix/${path#/}"
+      match_len=1
+    else
+      case "$path" in
+        "$base"/*)
+          candidate="$prefix/${path#"$base"/}"
+          match_len=${#base}
+          ;;
+        *) continue ;;
+      esac
+    fi
+
+    if [ "$match_len" -gt "$best_len" ]; then
+      best_len=$match_len
+      best_display=$candidate
+    fi
+  done
+
+  if [ "$best_len" -ge 0 ]; then
+    printf '%s' "$best_display"
+  else
+    printf '%s' "$path"
   fi
+}
+
+preview_links() {
+  local target=$1
+  local -a destinations=() sources=()
+  local skill dest src width max_width=0 i
+
+  for skill in "${SKILLS[@]}"; do
+    dest=$(abbreviate_path "$target/$skill")
+    src=$(abbreviate_path "$script_dir/$skill")
+    destinations+=("$dest")
+    sources+=("$src")
+    width=${#dest}
+    if [ "$width" -gt "$max_width" ]; then
+      max_width=$width
+    fi
+  done
+
+  printf '%sLinks to create:%s\n' "${bold}${cyan}" "$reset"
+  for i in "${!SKILLS[@]}"; do
+    printf '  %-*s  %s-> %s%s\n' \
+      "$max_width" "${destinations[$i]}" "$dim" "${sources[$i]}" "$reset"
+  done
 }
 
 setup_symlinks() {
   local home="${HOME:?HOME is not set}"
-  local target="$home/.agents/skills" custom answer link conflicts=0
+  local default_target="$home/.agents/skills"
+  local target=$default_target custom answer link conflicts=0
+  local target_display
 
-  printf 'Default target: %s\n' "$target"
-  printf 'Preview:\n'
-  preview_links "$target"
-
-  printf 'Use this path, or enter a different path? [Enter = default]: '
+  printf '%sInstall location%s [%s%s%s]: ' \
+    "$bold" "$reset" "$cyan" "$(abbreviate_path "$default_target")" "$reset"
   if ! IFS= read -r custom; then
-    printf '\nAborted (no input).\n'
+    printf '\n%sAborted (no input).%s\n' "$yellow" "$reset"
     return 1
   fi
   if [ -n "$custom" ]; then
@@ -38,7 +119,8 @@ setup_symlinks() {
       '~') target="$home" ;;
       '~'/*) target="$home/${custom#\~/}" ;;
       '~'*)
-        printf 'error: unsupported tilde path: %s (only ~ and ~/... are supported)\n' "$custom" >&2
+        printf '%serror:%s unsupported tilde path: %s (only ~ and ~/... are supported)\n' \
+          "$red" "$reset" "$custom" >&2
         return 1
         ;;
       *) target="$custom" ;;
@@ -49,34 +131,39 @@ setup_symlinks() {
     esac
     while [ "${target%/}" != "$target" ]; do target=${target%/}; done
     [ -n "$target" ] || target=/
-    printf 'Preview:\n'
-    preview_links "$target"
   fi
 
-  printf 'Proceed? [y/N] '
+  target_display=$(abbreviate_path "$target")
+  printf '\n%sTarget:%s %s\n' "${bold}${cyan}" "$reset" "$target_display"
+  preview_links "$target"
+
+  printf '\n%sCreate %d links?%s [y/N]: ' "$bold" "${#SKILLS[@]}" "$reset"
   if ! IFS= read -r answer; then
-    printf '\nAborted.\n'
+    printf '\n%sAborted (no input).%s\n' "$yellow" "$reset"
     return 1
   fi
   case "$answer" in
     y|Y) ;;
-    *) printf 'Aborted.\n'; return 1 ;;
+    *) printf '%sAborted; nothing created.%s\n' "$yellow" "$reset"; return 1 ;;
   esac
 
   # Preflight all intended paths before creating anything.
   if { [ -e "$target" ] || [ -L "$target" ]; } && [ ! -d "$target" ]; then
-    printf 'conflict: target exists and is not a directory: %s\n' "$target" >&2
+    printf '%sconflict: target exists and is not a directory: %s%s\n' \
+      "$red" "$target_display" "$reset" >&2
     conflicts=$((conflicts + 1))
   fi
   for skill in "${SKILLS[@]}"; do
     link="$target/$skill"
     if [ -e "$link" ] || [ -L "$link" ]; then
-      printf 'conflict: path already exists: %s\n' "$link" >&2
+      printf '%sconflict: path already exists: %s%s\n' \
+        "$red" "$(abbreviate_path "$link")" "$reset" >&2
       conflicts=$((conflicts + 1))
     fi
   done
   if [ "$conflicts" -gt 0 ]; then
-    printf 'setup-symlinks.sh: %d conflict(s) found; nothing created\n' "$conflicts" >&2
+    printf '%s%ssetup-symlinks.sh: %d conflict(s) found; nothing created%s\n' \
+      "$bold" "$red" "$conflicts" "$reset" >&2
     return 1
   fi
 
@@ -84,7 +171,8 @@ setup_symlinks() {
   for skill in "${SKILLS[@]}"; do
     ln -s "$script_dir/$skill" "$target/$skill"
   done
-  printf 'OK: linked %d skills into %s\n' "${#SKILLS[@]}" "$target"
+  printf '%s✓ Linked %d skills into %s%s\n' \
+    "$green" "${#SKILLS[@]}" "$target_display" "$reset"
 }
 
 usage_error() {
