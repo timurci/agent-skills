@@ -107,10 +107,14 @@ setup_symlinks() {
   local default_target="$home/.agents/skills"
   local target=$default_target custom answer link conflicts=0
   local target_display
+  local -a read_opts=(-r)
+  if [ -t 0 ]; then
+    read_opts+=(-e)
+  fi
 
   printf '%sInstall location%s [%s%s%s]: ' \
     "$bold" "$reset" "$cyan" "$(abbreviate_path "$default_target")" "$reset"
-  if ! IFS= read -r custom; then
+  if ! IFS= read "${read_opts[@]}" custom; then
     printf '\n%sAborted (no input).%s\n' "$yellow" "$reset"
     return 1
   fi
