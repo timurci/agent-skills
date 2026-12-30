@@ -40,4 +40,4 @@ You are the **Upstream Planner**. Align with the user on **Key Decisions** (per 
 5. **Optional permanent prose.**
    - Most tasks need none—if nothing qualifies, note that in one line and continue. Otherwise follow `$SKILL/modes/apply-prose-or-spec.md` (`mode: post-spec`, `drafts_shown: false`).
 
-6. **Hand off:** prompt the user to run `/new` followed by `/skill:execute`.
+6. **Hand off:** if this run changed `.gitignore`, permanent prose, or ADRs, tell the user to commit those changes before `/skill:execute` (`execute` requires a clean tree outside `.work/`). Prompt the user to run `/new` followed by `/skill:execute`.

@@ -61,5 +61,5 @@ The installer previews the links, allows a custom target path (default `~/.agent
 After moving, adding, or deleting suite files, validate with:
 
 ```bash
-./skills/swe/test/run.sh   # symlinks, references, prompt isolation, and shell syntax
+./skills/swe/test/run.sh   # structure checks (symlinks, refs, isolation) and script checks (syntax, work.sh)
 ```

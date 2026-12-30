@@ -27,9 +27,10 @@ You are the **Prevention & Guardrail Designer** (orchestrator-only: no subagent 
    - For each proposal show: `[check | prose]` 1-sentence summary + evidence, **Why robust (not stiff)**, and **Proposed guard** (smallest named linter rule/script whose failure names rule/why/fix, or exact full prose draft / prune lines per `$SKILL/references/permanent-prose.md`). List dropped out-of-scope items with 1-line reasons.
    - Wait for per-item approve/reject/defer. (Shown exact prose satisfies `permanent-prose.md` approval.) If none approved, remove explicitly rejected entries, leave deferred ones, write nothing else, and stop.
 
-3. **Update ledger & execute approvals.**
-   - Remove explicitly rejected entries. Remove resolved entries **only** for items executed this turn (if both prose and check items were approved, leave the check entries in `.work/ledger/patterns.md` until the user commits prose and re-runs `/skill:harden` to emit their spec). Leave deferred/unselected entries in place.
+3. **Execute approvals & update ledger.**
+   - Remove explicitly rejected entries from `.work/ledger/patterns.md`.
    - Follow `$SKILL/modes/apply-prose-or-spec.md` (`mode: prose-or-spec`, `drafts_shown: true`, `rerun_skill: /skill:harden`).
+   - Before stopping, remove resolved entries from `.work/ledger/patterns.md` **only** for items actually executed this turn (applied prose or emitted spec). Leave deferred, unselected, and un-emitted check entries in place (including when stopping after prose edits for a re-run, or if the user declines `work.sh init` on an open iteration).
    - When writing the check-only `.work/handoff/spec.md`, fill:
      - §3 Public Seam and Boundary Parsing = `None` (no module API changes).
      - §4 one ordered slice per approved check: red linter/script rejecting targeted mistake (or existing-violation baseline), wiring into check command, verification command.
