@@ -14,7 +14,7 @@ Follow `$SKILL/references/permanent-prose.md`:
 - If `drafts_shown: false`: show the exact full draft (or exact lines to prune/delete) and wait for explicit per-item approval before editing.
 - Apply **only** explicitly approved items and report the updated paths.
 - If `mode: post-spec`:
-  - List any newly created/updated ADR paths under `Relevant ADRs` in `.work/handoff/spec.md` §3.
+  - List any newly created/updated ADR paths under `Relevant ADRs` in `.work/handoff/spec.md`.
   - Return to caller for handoff.
 - If `mode: prose-or-spec`:
   - If **at least one** prose item was applied: tell the user to commit the updated prose before running `/skill:execute`; if executable/check work was **also** selected/approved, **stop here** and instruct the user to commit first, then re-run `<rerun_skill>` for the executable work.
@@ -24,7 +24,7 @@ Follow `$SKILL/references/permanent-prose.md`:
 
 Do **not** edit tracked files (check scripts, CI, or source code) here.
 
-1. Run `$SKILL/modes/preflight.md` with `gitignore_mode: ensure`, `require_iteration: none`.
+1. Run `$SKILL/modes/preflight.md` with `gitignore_mode: ensure`, `require_iteration: none`, `definitions: $SKILL/references/definitions.md`.
 2. Follow **Starting a New Iteration (`work.sh init`)** in `$SKILL/modes/preflight.md` once (confirm if an open iteration exists; never run `init` per item).
 3. Write **one** `.work/handoff/spec.md` following `$SKILL/references/spec-template.md` using the iteration ID printed by `work.sh init`.
 4. If this run changed `.gitignore`, tell the user to commit it before `/skill:execute` (`execute` requires a clean tree outside `.work/`). Prompt the user to run `/new` followed by `/skill:execute`, and stop.
