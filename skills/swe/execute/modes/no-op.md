@@ -1,6 +1,6 @@
 # `NO_OP` Exit
 
-- **When to load:** Fresh-run `execute` Step 2 hits a spec §6 `NO_OP` trigger or a bug reproduction does not fail.
+- **When to load:** Fresh-run `execute` Step 2 hits `spec.md` `NO_OP Trigger` or a bug reproduction does not fail.
 - **Returns to:** `Stop`.
 
 ## Steps

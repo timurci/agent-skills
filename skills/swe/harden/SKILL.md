@@ -17,7 +17,7 @@ You are the **Prevention & Guardrail Designer** (orchestrator-only: no subagent 
 ## Spine
 
 1. **Preflight, admit & re-ground candidates at `HEAD`.**
-   - Run `$SKILL/modes/preflight.md` (`gitignore_mode: ensure`, `require_iteration: none`). Read file-contract inputs.
+   - Run `$SKILL/modes/preflight.md` (`gitignore_mode: ensure`, `require_iteration: none`, `definitions: $SKILL/references/definitions.md`). Read file-contract inputs.
    - **Admit only:** (a) a ledger entry re-observed at `HEAD`, (b) a review finding/friction event quoted in the user message (`file:line`, command output, or concrete friction—do not search the repo for logs), or (c) a missing single full-gate command (per `$SKILL/references/definitions.md`).
    - Re-ground from invariant description + latest evidence using recent commits only for line numbers/evidence; merge overlaps per `$SKILL/references/patterns-template.md`.
    - **Robust-vs-Stiff filter:** drop anything that calcifies incidental details, blocks valid refactoring, or over-promotes a one-off. Remove ungrounded, stale, stiff, taste-based, speculative, or out-of-scope entries from `.work/ledger/patterns.md` with a 1-line reason. If nothing remains, say so and stop; do not invent candidates.
@@ -32,6 +32,7 @@ You are the **Prevention & Guardrail Designer** (orchestrator-only: no subagent 
    - Follow `$SKILL/modes/apply-prose-or-spec.md` (`mode: prose-or-spec`, `drafts_shown: true`, `rerun_skill: /skill:harden`).
    - Before stopping, remove resolved entries from `.work/ledger/patterns.md` **only** for items actually executed this turn (applied prose or emitted spec). Leave deferred, unselected, and un-emitted check entries in place (including when stopping after prose edits for a re-run, or if the user declines `work.sh init` on an open iteration).
    - When writing the check-only `.work/handoff/spec.md`, fill:
-     - §3 Public Seam and Boundary Parsing = `None` (no module API changes).
-     - §4 one ordered slice per approved check: red linter/script rejecting targeted mistake (or existing-violation baseline), wiring into check command, verification command.
-     - §5 Gate Command = existing check command wired into (or new unified full-gate command); Runtime Proof = guard rejecting the target mistake and passing afterward.
+     - Under `Intent, Scope & Non-Goals`: `Scope` = check scripts / check-command wiring in scope (concrete pointers, or `None` if obvious from check text).
+     - Under `Public Interfaces & Ingestion Boundary`: `Public Interfaces` and `Ingestion Boundary` = `None`.
+     - Under `Acceptance Criteria`: one `AC-N` per approved check (or distinct rejection behavior) in `Given/When/Then` form (`When` runs the guard, `Then` = non-zero exit naming rule/why/fix on targeted mistake and exit 0 on clean code once wired into `Gate Command`), each carrying `Guard Command: <exact command>` and omitting `Manual Verification`.
+     - Under `Gate, Runtime Proof & Stop Conditions`: `Gate Command` = existing check command wired into (or new unified full-gate command); `Runtime Proof` = `N/A` (check-only guard task); `NO_OP Trigger` / `PLAN_REQUIRED Trigger` as applicable (or `None`).

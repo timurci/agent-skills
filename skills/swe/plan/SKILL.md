@@ -16,12 +16,13 @@ You are the **Upstream Planner**. Align with the user on **Key Decisions** (per 
 
 1. **Explore silently & classify run.**
    - Settle every codebase question by reading files before asking the user anything.
-   - Follow `$SKILL/modes/preflight.md` (`gitignore_mode: ensure`, `require_iteration: none`).
+   - Follow `$SKILL/modes/preflight.md` (`gitignore_mode: ensure`, `require_iteration: none`, `definitions: $SKILL/references/definitions.md`).
    - An **explicit revisit** applies only when the user says so and `.work/` has an iteration. If `state` is `init`/`pass` or `.work/handoff/spec.md` exists and intent is unclear, ask "revisit this iteration or start a new iteration?" before proceeding.
    - Load `$SKILL/modes/new-iteration.md` **or** `$SKILL/modes/revisit.md`.
 
-2. **Interview the outline (one focused question per turn).**
-   - Confirm intent, scope, target audience, and non-goals, with your recommended default and why. Skip what is already agreed; ask about an edge case only when it alters the outline, a module boundary, or a public interface.
+2. **Interview outline and scenario outcomes (one focused question per turn).**
+   - Confirm intent, scope, target audience, and non-goals, with your recommended default and why. Skip what is already agreed.
+   - Ask about concrete behavior or edge-case `Then` outcomes when two responsible readings meet the **Key Decision** test (would deliver different iterations, are hard to reverse, or cross meaningful blast radius—not only module boundaries). Never leave a Key Decision `Then` outcome for the implementer or test-writer to invent; decide reversible local mechanics silently per `Key Decision` in `$SKILL/references/definitions.md`.
 
 3. **Resolve Key Decisions (off-conversation when comparing designs).**
    - Apply the Key Decision test in `$SKILL/references/definitions.md` to module boundaries, public interfaces, and mechanisms. Decide reversible mechanics silently.
@@ -34,7 +35,8 @@ You are the **Upstream Planner**. Align with the user on **Key Decisions** (per 
    - Ask remaining Key Decisions one focused question per turn with a grounded recommendation. Every rejected alternative gets a one-line reason.
 
 4. **Write finalized spec, then plan memory.**
-   - Write `.work/handoff/spec.md` via `$SKILL/references/spec-template.md` using the iteration ID from Step 1 (plus `Plan Revision` if set by `revisit.md`). Design around **deep modules** and small, ordered **verifiable slices** asserting observable behavior at public seams.
+   - Write `.work/handoff/spec.md` via `$SKILL/references/spec-template.md` using the iteration ID from Step 1 (plus `Plan Revision` and `AC Changes` on revisit per `$SKILL/modes/revisit.md`). Design around **deep modules** with clear public interfaces and a stated ingestion boundary, and express every requested deliverable as concrete `Given/When/Then` **Acceptance Criteria** (`AC-N`) observing outcomes through public interfaces only—no internal wiring or implementation steps.
+   - Default ACs to automated coverage per `Test obligation` in `$SKILL/references/definitions.md`; add `Manual Verification` only where automation is not viable and settled with the user, and `Guard Command` only on check-only guard ACs (mutually exclusive).
    - Write `.work/memory/plan.md` via `$SKILL/references/memory-template.md` with matching iteration ID and only explicitly agreed items and rejected alternatives.
 
 5. **Optional permanent prose.**

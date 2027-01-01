@@ -1,40 +1,45 @@
 # Task Spec: <Title>
 
-<!-- Pure schema for `.work/handoff/spec.md` (delete this comment in filled files). Do not log agreements or rejected alternatives here; `/skill:plan` owns those in `.work/memory/plan.md`. -->
+<!-- Pure schema for `.work/handoff/spec.md` (delete this comment in filled files). Do not log agreements or rejected alternatives here; they live in `.work/memory/plan.md`. -->
 
 **Iteration ID:** <`work.sh init` stdout for a fresh spec, or `work.sh iteration-id` on a revisit. Used for `/tmp/<id>/`.>
-**Plan Revision:** <omit unless this is a sanctioned continuation: `supersedes PLAN_REQUIRED pass:<N>` | `supersedes PLAN_REQUIRED no pass` | `supersedes verdict pass:<N>`.>
+**Plan Revision:** <omit unless this is a sanctioned continuation: `supersedes PLAN_REQUIRED pass:<N>` | `supersedes PLAN_REQUIRED no pass` | `supersedes PLAN_REQUIRED no pass at pass:<L>` | `supersedes verdict pass:<N>`.>
+**AC Changes:** <omit on fresh spec; on revisit: `none`, or space-separated non-default keys from `changed=<comma-separated AC-N IDs (Given/When/Then, Manual Verification, or Guard Command changes)>` `removed=<comma-separated AC-N IDs>` `test_obsolete=<comma-separated AC-N IDs newly carrying Manual Verification or Guard Command>` `interfaces_changed=yes` `ingestion_changed=yes`.>
 
-## 1. Intent & Outcome
+## 1. Intent, Scope & Non-Goals
 
-<What becomes true when complete, calibrated to project scope and target audience.>
+- **Intent:** <What becomes true when complete, calibrated to scope and target audience.>
+- **Scope:** <Modules, directories, or surfaces in scope for this iteration (pointers, not implementation steps); or None.>
+- **Non-Goals:** <Adjacent behaviors and surfaces this iteration does not claim; reviewers must not demand them.>
 
-## 2. Scope & Non-Goals
+## 2. Public Interfaces & Ingestion Boundary
 
-- **In Scope:** <Exact modules, directories, or behaviors to create/modify.>
-- **Non-Goals:** <Adjacent behaviors and surfaces this iteration does not claim.>
-
-## 3. Module Seams & Boundary Types
-
-- **Public Seam / Interface:** <Exact types, schemas, or function signatures at the module boundary; or `None` for a check-only task.>
-- **Boundary Parsing:** <Where untrusted input is parsed into strict internal types and cleaned of invalid values once (note any missing/`null`/`NaN` values intentionally preserved as domain data); or `None` for a check-only task.>
+- **Public Interfaces:** <Public module interfaces (exact signatures/types at module boundaries), CLI commands, or endpoints through which behavior is invoked and observed; or `None` for check-only tasks.>
+- **Ingestion Boundary:** <Runtime entry point(s) where external input first enters, what invariants are enforced once there per `Boundary discipline`, any missing/`null`/`NaN` values intentionally preserved as domain data, and clean-input guarantees downstream modules may assume; or `None`.>
 - **Relevant ADRs:** <Paths to governing `docs/adr/` files, or `None`.>
 
-## 4. Ordered Verifiable Slices
+## 3. Acceptance Criteria
 
-1. **Slice 1 — <Name>:**
-   - _Red test / baseline seam test:_ <Observable public behavior test that fails first (features/bugs), locks existing behavior (refactors), or rejects the targeted mistake (check-only guard).>
-   - _Implementation:_ <Minimal change to turn or keep the seam test green; for a check-only task, the wiring into the check command.>
-   - _Verification command:_ `<exact command>`
+<!-- One concrete scenario (or invariant/property statement) per AC; every requested deliverable has at least one AC. Manual Verification and Guard Command are mutually exclusive; omit both on standard ACs. -->
 
-## 5. Runtime Verification & Evidence Required
+- **AC-1 — <Behavior name>**
+  - **Given** <concrete context / input preconditions>
+  - **When** <action through a public interface (call, command, request)>
+  - **Then** <observable outcome: return value, output, error, state>
+- **AC-2 — <Behavior name where automation is not viable>**
+  - **Given** <context>
+  - **When** <action>
+  - **Then** <observable outcome>
+  - **Manual Verification:** <Exact command/steps to reproduce, expected observation, and why automated testing is not viable.>
+- **AC-3 — <Check-only guard behavior>**
+  - **Given** <clean code and targeted-mistake fixture>
+  - **When** running `Guard Command`
+  - **Then** guard exits non-zero naming rule/why/fix on targeted mistake and exits 0 on clean code once wired into `Gate Command`
+  - **Guard Command:** `<exact command to run the guard (wired into Gate Command)>`
 
-- **Gate Command:** `<single full-gate command; for a guard task, the existing command it wires into or the new unified command>`
-- **Runtime Proof:** <How to run the real artifact (CLI, server request, UI trace) or guard command, and the expected one-line result signature — mark any unique non-rerunnable trace as `non-rerunnable: <path>`.>
+## 4. Gate, Runtime Proof & Stop Conditions
 
-## 6. Stopping & Escalation Rules
-
-_Task-specific triggers only; omit generic invariants already owned by `/skill:execute`._
-
-- Return `NO_OP` if: <task-specific trigger, e.g. requested behavior already exists.>
-- Return `PLAN_REQUIRED` if: <task-specific trigger requiring plan revision.>
+- **Gate Command:** `<exact full-gate command (typecheck, lint, test); for guard tasks, the wired check command>`
+- **Runtime Proof:** <How to execute the built runnable artifact via public interfaces (CLI command, server request, UI flow) and expected one-line result signature; or `N/A` (<reason>) for non-runnable or library-only changes or check-only guard tasks.>
+- **NO_OP Trigger:** <task-specific condition where requested behavior already exists, or `None`>
+- **PLAN_REQUIRED Trigger:** <task-specific condition requiring spec revision beyond generic execution conflicts, or `None`>

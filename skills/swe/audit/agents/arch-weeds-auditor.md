@@ -17,8 +17,8 @@ Survey the repository for structural entropy and copy-prone weeds that mislead f
 Survey directory layout, import edges, and code for:
 
 1. **Shallow Modules & Pass-Through Layers:** tiny 1-caller wrappers, types split across files that always change together, overly wide parameter lists.
-2. **Leaky Boundaries & Unparsed Data:** UI/handlers reaching straight into DB/storage, or raw JSON/`any` passed deep into core logic (per `definitions.md`).
-3. **Weeds Agents Copy:** duplicated helpers, half-finished migrations (old + new APIs coexisting), and excuse comments / dead code (per `definitions.md`).
+2. **Leaky Boundaries & Unparsed Data:** callers crossing architectural boundaries into internals or skipping public interfaces, or raw JSON/`any` from outside the ingestion boundary passed into core logic (per `definitions.md`).
+3. **Weeds Agents Copy:** duplicated helpers, half-finished migrations (old + new APIs coexisting), and excuse comments, plus dead code across the repository including via transitive cross-module call/import chains (per `definitions.md`).
 
 ## Output Format
 
