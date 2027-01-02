@@ -6,7 +6,7 @@ Orchestrator only. Run in Evaluate Step 3 over `<scratch>/manifest.md` and `<scr
 
 Keep every raw finding atomic with its original `ID`.
 
-Turn each manifest mechanical defect (malformed/missing frontmatter, non-boolean `disable-model-invocation`, `name` vs. directory mismatch, missing `description`, broken relative file/section links, orphan runtime files) into an atomic `M-<seq>` finding with `Evidence: verified-static`, `Change: behavior-changing`, `SEV` from the tag rubric by impact (`high` when loadability or a required reference breaks; `med` for `name`/`description`/link defects; `low` for orphan runtime files), `Anchors` to the affected path and lines, `Claim` naming the defect, and `Fix` giving the concrete repair.
+Turn each manifest mechanical defect (malformed/missing frontmatter, non-boolean `disable-model-invocation`, `name` vs. directory mismatch, missing `description`, broken relative file/section links, orphan runtime files) into an atomic `M-<seq>` finding with `Evidence: verified-static`, `Change: behavior-changing` (for orphan runtime files, use `claimed-preserving` when proposing removal of an unused file, or `behavior-changing` when wiring it in via a pointer), `SEV` from the tag rubric by impact (`high` when loadability or a required reference breaks; `med` for `name`/`description`/link defects; `low` for orphan runtime files), `Anchors` to the affected path and lines, `Claim` naming the defect, and `Fix` giving the concrete repair.
 
 Verify each worker finding's ownership by **proposed operation** (never by unknowable future runtime outcome):
 
@@ -61,4 +61,4 @@ When presenting edits, note that line numbers can drift after earlier edits—lo
 3. **Edit units** (`P1` → `P4`). State explicitly when any proposed split adds new always-loaded descriptions.
 4. **Could Not Verify** — failed/missing lenses, present-but-unreadable normative files, and excluded special/oversized/binary/maintainer-note files.
 5. **Needs Runtime Check** — index of `needs-runtime-check` unit IDs + `Check-note`s (keep by default until verified in a real environment with chosen model(s) and provider(s)).
-6. **Artifacts** — exact paths to `<scratch>/manifest.md`, `<scratch>/raw/L1.md`–`L5.md`, and `<scratch>/report.md`.
+6. **Artifacts** — exact paths to `<scratch>/manifest.md`, each written `<scratch>/raw/L<N>.md` (noting any missing file for failed/missing lenses), and `<scratch>/report.md`.
