@@ -10,13 +10,15 @@ Read by every lens worker; Develop mode applies the shared authoring guidelines 
 - **Target tier** *(authoring and review guideline — static only, not runtime-verified)*:
   - **`high`:** leanest explicitness; preserve non-obvious constraints, invariants, interfaces, and exit criteria. Weak-model handholding may be flagged as pruning candidates (`L1`), keeping required procedures and safety boundaries intact.
   - **`mid` *(default — cross-model target)*:** balance enough explicitness for consistent behavior across models without bloated step-by-step handholding. Favor explicit ordered procedure steps, concrete inputs/outputs, checkable completion criteria, stated preconditions/fail-closed stops, and model-neutral wording (avoid model-specific quirks and "infer the rest" gaps).
-  - **`low`:** prefer explicit steps, concrete examples, narrow decisions, and literal output formats. Never propose auto-cutting scaffolding that prevents misreading.
+  - **`low`:** prefer explicit steps, concrete examples, narrow decisions, and literal output formats. Preserve scaffolding that prevents misreading; avoid proposing auto-cuts to it.
 
 ## Shared authoring guidelines
 
 Apply the same criteria Evaluate audits:
+- Match `SKILL.md` frontmatter to the package and mode: set `name` to the directory name, `disable-model-invocation` to a YAML boolean (`true` or `false`), and `description` to a trigger-bearing pointer when model-invoked or a human-facing one-line summary when `disable-model-invocation: true`.
 - Prune or compact only behavior-preserving text; preserve intentional output persona rules and non-obvious rationale.
 - Keep procedures inline unless task load, conditional branches, or deterministic multi-step work justifies a referenced file or script.
+- When deferring context to a reference file, leave only the pointer and its trigger condition in `SKILL.md`; mention the deferred file's responsibilities in `SKILL.md` only when it holds subagent instructions or a deep branching task procedure.
 - Write explicit ordered steps with concrete inputs/outputs, checkable completion criteria, fail-closed stops, and target-tier-appropriate explicitness.
 - Use imperative instruction voice, positive target behaviors, active prose, and consistent terminology; keep output persona rules distinct.
 - Keep scripts safe and non-interactive with documented invocation, arguments, outputs, exit codes, dependencies, and stdout/stderr roles.
